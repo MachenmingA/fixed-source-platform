@@ -119,7 +119,7 @@ const ruleOption = computed(() => {
     xAxis: { type: 'category', data: rows.map((x) => x.ruleCode), axisTick: { show: false }, axisLine: { lineStyle: { color: '#dfe8f3' } }, axisLabel: { color: '#6a7d90', fontSize: 10 } },
     yAxis: { type: 'value', max: 1, axisLabel: { color: '#9aa8bb', fontSize: 10, formatter: (v) => `${Math.round(v * 100)}%` }, splitLine: { lineStyle: { color: '#eef4fa', type: 'dashed' } } },
     series: [
-      { name: 'Precision', type: 'bar', data: rows.map((x) => x.precision), barWidth: 14, itemStyle: { color: '#0fb9a6', borderRadius: [5, 5, 0, 0] } },
+      { name: 'Precision', type: 'bar', data: rows.map((x) => x.precision), barWidth: 14, itemStyle: { color: '#168779', borderRadius: [4, 4, 0, 0] } },
       { name: 'Recall', type: 'bar', data: rows.map((x) => x.recall), barWidth: 14, itemStyle: { color: '#3b82f6', borderRadius: [5, 5, 0, 0] } },
       { name: 'F1', type: 'line', data: rows.map((x) => x.f1), smooth: true, symbol: 'circle', symbolSize: 5, lineStyle: { color: '#f59e0b', width: 2 }, itemStyle: { color: '#f59e0b' } }
     ]

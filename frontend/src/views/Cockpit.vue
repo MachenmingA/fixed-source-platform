@@ -76,7 +76,7 @@
         <el-table-column label="闭环率" min-width="180">
           <template #default="{ row }">
             <div class="risk-bar">
-              <el-progress :percentage="row.taskCount ? Math.round((row.closedTasks || 0) * 100 / row.taskCount) : 0" :show-text="false" :stroke-width="7" color="#0fb9a6" />
+              <el-progress :percentage="row.taskCount ? Math.round((row.closedTasks || 0) * 100 / row.taskCount) : 0" :show-text="false" :stroke-width="7" color="#168779" />
               <span>{{ row.taskCount ? Math.round((row.closedTasks || 0) * 100 / row.taskCount) : 0 }}%</span>
             </div>
           </template>
@@ -115,20 +115,27 @@ const regionOption = computed(() => {
 })
 
 const matrixOption = computed(() => {
-  const regions = [...new Set((overview.value.riskMatrix || []).map((x) => x.region))]
+  const regionSet = new Set((overview.value.riskMatrix || []).map((x) => x.region))
+  const regions = (overview.value.regions || [])
+    .slice()
+    .sort((a, b) => (b.avgRisk || 0) - (a.avgRisk || 0))
+    .map((x) => x.region)
+    .filter((region) => regionSet.has(region))
+  regionSet.forEach((region) => { if (!regions.includes(region)) regions.push(region) })
   const levels = ['A', 'B', 'C', 'D']
   const rows = overview.value.riskMatrix || []
   const data = []
-  regions.forEach((region, xi) => levels.forEach((level, yi) => {
+  regions.forEach((region, yi) => levels.forEach((level, xi) => {
     const item = rows.find((x) => x.region === region && x.riskLevel === level)
     data.push([xi, yi, item ? item.count : 0])
   }))
+  const levelLabels = levels.map((x) => x + ' 级')
   return {
-    tooltip: { position: 'top', formatter: (p) => `${regions[p.data[0]]} · ${levels[p.data[1]]} 级：${p.data[2]} 家` },
-    grid: { left: 34, right: 18, top: 20, bottom: 42 },
-    xAxis: { type: 'category', data: regions, splitArea: { show: true }, axisLabel: { color: '#6a7d90', fontSize: 9, rotate: 28, interval: 0 }, axisLine: { show: false }, axisTick: { show: false } },
-    yAxis: { type: 'category', data: levels.map((x) => x + ' 级'), splitArea: { show: true }, axisLabel: { color: '#6a7d90', fontSize: 10 }, axisLine: { show: false }, axisTick: { show: false } },
-    visualMap: { min: 0, max: Math.max(1, ...data.map((x) => x[2])), calculable: true, orient: 'horizontal', left: 'center', bottom: 0, itemWidth: 10, itemHeight: 80, textStyle: { color: '#8a99ad', fontSize: 9 }, inRange: { color: ['#eef8f6', '#8fdcd3', '#0fb9a6', '#0a7a71'] } },
+    tooltip: { position: 'top', formatter: (p) => `${regions[p.data[1]]} · ${levels[p.data[0]]} 级：${p.data[2]} 家` },
+    grid: { left: 74, right: 20, top: 18, bottom: 48 },
+    xAxis: { type: 'category', data: levelLabels, splitArea: { show: true }, axisLabel: { color: '#52666e', fontSize: 10 }, axisLine: { show: false }, axisTick: { show: false } },
+    yAxis: { type: 'category', data: regions, splitArea: { show: true }, axisLabel: { color: '#52666e', fontSize: 10, width: 62, overflow: 'truncate' }, axisLine: { show: false }, axisTick: { show: false } },
+    visualMap: { min: 0, max: Math.max(1, ...data.map((x) => x[2])), calculable: true, orient: 'horizontal', left: 'center', bottom: 0, itemWidth: 10, itemHeight: 100, textStyle: { color: '#52666e', fontSize: 9 }, inRange: { color: ['#f0f5f4', '#b8dcd5', '#4d9f94', '#0d6e64'] } },
     series: [{ type: 'heatmap', data, label: { show: true, color: '#24465b', fontSize: 10 }, itemStyle: { borderColor: '#fff', borderWidth: 2, borderRadius: 5 } }]
   }
 })
@@ -142,7 +149,7 @@ const industryOption = computed(() => {
     xAxis: { type: 'value', splitLine: { lineStyle: { color: '#eef4fa', type: 'dashed' } }, axisLabel: { color: '#9aa8bb', fontSize: 10 } },
     yAxis: { type: 'category', data: data.map((x) => x.industry), axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: '#5f7188', fontSize: 10 } },
     series: [
-      { name: '风险均分', type: 'bar', data: data.map((x) => x.avgRisk), barWidth: 10, itemStyle: { borderRadius: [0, 8, 8, 0], color: '#0fb9a6' } },
+      { name: '风险均分', type: 'bar', data: data.map((x) => x.avgRisk), barWidth: 10, itemStyle: { borderRadius: [0, 6, 6, 0], color: '#168779' } },
       { name: '事件数', type: 'bar', data: data.map((x) => x.eventCount), barWidth: 10, itemStyle: { borderRadius: [0, 8, 8, 0], color: '#c4b5fd' } }
     ]
   }

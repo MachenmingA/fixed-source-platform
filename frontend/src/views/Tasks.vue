@@ -306,17 +306,17 @@ onMounted(load)
 
 <style scoped>
 .task-cell { display: flex; align-items: center; gap: 11px; }
-.task-icon { width: 36px; height: 36px; border-radius: 10px; background: #edf5ff; color: #3b82f6; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.task-icon.green { background: #eafaf5; color: #0f9f8a; }
-.task-icon.amber { background: #fff7e8; color: #d97706; }
-.task-icon.gray { background: #f2f5f9; color: #8494a8; }
+.task-icon { width: 36px; height: 36px; border-radius: 9px; background: #eaf1f7; color: #3b73a6; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.task-icon.green { background: #e8f3f1; color: #28795d; }
+.task-icon.amber { background: #faf1df; color: #8d5a0b; }
+.task-icon.gray { background: #f0f4f4; color: #73878e; }
 .task-title { font-size: 12px; font-weight: 700; color: var(--ink); }
 .task-sub { margin-top: 4px; font-size: 10px; color: var(--muted); }
 .due { font-size: 11px; color: var(--ink-2); display: flex; flex-direction: column; gap: 2px; }
-.due.overdue { color: #dc2626; font-weight: 700; }
-.due span { font-size: 9px; color: #dc2626; }
+.due.overdue { color: #a73832; font-weight: 650; }
+.due span { font-size: 9px; color: #a73832; }
 .urge { font-size: 12px; color: var(--muted); }
-.feedback-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 16px; padding: 12px; background: #f8fbfe; border-radius: 10px; }
+.feedback-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 16px; padding: 12px; background: #f7f9f9; border: 1px solid var(--line); border-radius: 9px; }
 .feedback-title { font-size: 13px; font-weight: 700; }
 .feedback-sub { margin-top: 4px; font-size: 10px; color: var(--muted); }
 .uploaded { margin-top: 5px; font-size: 10px; color: var(--teal-dark); word-break: break-all; }
@@ -324,13 +324,11 @@ onMounted(load)
 .task-flow {
   position: relative;
   margin-bottom: 16px;
-  padding: 16px 20px 17px;
-  border: 1px solid #e2ecf1;
-  border-radius: 17px;
-  background:
-    radial-gradient(circle at 100% 0, rgba(15, 185, 166, 0.06), transparent 36%),
-    linear-gradient(180deg, #ffffff, #f8fcfd);
-  box-shadow: 0 8px 22px rgba(15, 33, 55, 0.04);
+  padding: 15px 17px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: var(--shadow);
 }
 .flow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .flow-kicker { display: block; color: #96a9b5; font-family: "Cascadia Code", Consolas, monospace; font-size: 7px; letter-spacing: 1.3px; }
@@ -370,10 +368,10 @@ onMounted(load)
 }
 .flow-no { color: #b4c2cb; font-family: "Cascadia Code", Consolas, monospace; font-size: 7px; position: absolute; right: 8px; top: 7px; }
 .flow-icon { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; flex-shrink: 0; }
-.flow-step.tone-amber .flow-icon { background: linear-gradient(135deg, #f0c66a, #d79d35); }
-.flow-step.tone-blue .flow-icon { background: linear-gradient(135deg, #6ba5db, #3379b7); }
-.flow-step.tone-green .flow-icon { background: linear-gradient(135deg, #61c393, #2f9469); }
-.flow-step.tone-navy .flow-icon { background: linear-gradient(135deg, #507e9a, #1f4c67); }
+.flow-step.tone-amber .flow-icon { background: #a96c12; }
+.flow-step.tone-blue .flow-icon { background: #3b73a6; }
+.flow-step.tone-green .flow-icon { background: #28795d; }
+.flow-step.tone-navy .flow-icon { background: #304a53; }
 .flow-copy { min-width: 0; }
 .flow-copy span { display: block; color: #8298a5; font-size: 8px; }
 .flow-copy b { display: block; margin-top: 1px; color: var(--ink); font-size: 17px; line-height: 1.1; }
@@ -398,10 +396,10 @@ onMounted(load)
 .bridge-stats { display: flex; gap: 22px; margin-top: 14px; }
 .bridge-stats div { display: flex; flex-direction: column; gap: 2px; }
 .bridge-stats b { color: var(--ink); font-size: 20px; line-height: 1; }
-.bridge-stats b.danger { color: #d85a55; }
+.bridge-stats b.danger { color: var(--red); }
 .bridge-stats span { color: #94a7b2; font-size: 8px; }
 .bridge-actions { display: flex; align-items: center; gap: 12px; margin-top: 15px; flex-wrap: wrap; }
-.apk-link { color: #168f7d; font-size: 10px; font-weight: 600; }
+.apk-link { color: var(--teal-dark); font-size: 10px; font-weight: 600; }
 .apk-link:hover { text-decoration: underline; }
 .phone-mock {
   width: 176px;

@@ -1,6 +1,6 @@
 <template>
   <div class="page">
-    <div class="page-head">
+    <div class="page-head events-head">
       <div>
         <h1 class="page-title">事件工作台</h1>
         <p class="page-sub">自动规则与人工线索汇入同一证据池，聚合为异常事件；先看证据和 AI 依据，再由人确认并下发核查</p>
@@ -48,10 +48,10 @@
     <div class="card">
       <el-table :data="events" v-loading="loading" style="width:100%" @row-click="onRowClick" @selection-change="onSelectionChange">
         <el-table-column type="selection" width="44" />
-        <el-table-column label="事件号" width="154">
+        <el-table-column label="事件号" width="120">
           <template #default="{ row }"><span class="event-no">{{ row.eventNo }}</span></template>
         </el-table-column>
-        <el-table-column label="事件" min-width="310">
+        <el-table-column label="事件" min-width="250">
           <template #default="{ row }">
             <div class="event-cell">
               <div class="priority-mark" :class="row.priority?.toLowerCase()">{{ row.priority }}</div>
@@ -62,13 +62,13 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column label="状态" width="92">
           <template #default="{ row }"><el-tag :type="statusMeta(row.status).type" size="small">{{ statusMeta(row.status).label }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="严重度" width="88">
+        <el-table-column label="严重度" width="80">
           <template #default="{ row }"><el-tag :type="severityMeta(row.maxSeverity).type" size="small" effect="plain">{{ severityMeta(row.maxSeverity).label }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="可信度" width="150">
+        <el-table-column label="可信度" width="136">
           <template #default="{ row }">
             <div class="cred-bar">
               <el-progress :percentage="row.credibility || 0" :show-text="false" :stroke-width="6" :color="credColor(row.credibility)" />
@@ -76,11 +76,11 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="证据" width="80" align="center">
+        <el-table-column label="证据" width="76" align="center">
           <template #default="{ row }"><span class="soft-pill">{{ row.clueCount }} 条</span></template>
         </el-table-column>
-        <el-table-column prop="startTime" label="时间" width="150" />
-        <el-table-column label="" width="86" align="right">
+        <el-table-column prop="startTime" label="时间" width="116" />
+        <el-table-column label="" width="76" align="right" fixed="right">
           <template #default="{ row }"><el-button link type="primary" @click.stop="openEvent(row)">研判 <el-icon><ArrowRight /></el-icon></el-button></template>
         </el-table-column>
       </el-table>
@@ -526,23 +526,23 @@ onMounted(async () => {
   font-size: 10px; font-weight: 800; letter-spacing: 0.4px; flex-shrink: 0;
   background: #f2f6fb; color: #7d8da2;
 }
-.priority-mark.p1 { background: #fff0f0; color: #dc2626; }
-.priority-mark.p2 { background: #fff7e8; color: #d97706; }
-.priority-mark.p3 { background: #eef6ff; color: #2563eb; }
+.priority-mark.p1 { background: #f9e9e7; color: #a73832; }
+.priority-mark.p2 { background: #faf1df; color: #8d5a0b; }
+.priority-mark.p3 { background: #eaf1f7; color: #386b99; }
 .event-title { font-size: 13px; font-weight: 700; color: var(--ink); }
 .event-sub { margin-top: 4px; font-size: 10px; color: var(--muted); }
 .cred-bar { display: flex; align-items: center; gap: 7px; }
 .cred-bar .el-progress { flex: 1; }
 .cred-bar span { width: 22px; font-size: 11px; color: var(--muted); text-align: right; }
 .drawer-body { padding: 6px 4px 24px; }
-.drawer-head { padding: 18px 20px 18px; border-radius: 16px; background: linear-gradient(135deg, #0c1e32, #123f53); color: #fff; }
+.drawer-head { padding: 17px 18px; border: 1px solid var(--line); border-radius: 11px; background: #f7f9f9; color: var(--ink); }
 .drawer-title-row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
-.report-btn { margin-left: auto; background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.25); color: #fff; }
-.drawer-head h2 { margin: 13px 0 6px; font-size: 22px; letter-spacing: -0.5px; }
-.drawer-head p { margin: 0; font-size: 12px; color: rgba(222, 238, 250, 0.65); }
-.drawer-meta { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-top: 16px; padding-top: 13px; border-top: 1px solid rgba(255,255,255,0.1); }
-.drawer-meta span { font-size: 10px; color: rgba(222, 238, 250, 0.55); display: flex; gap: 6px; }
-.drawer-meta b { color: rgba(255,255,255,0.9); font-weight: 700; }
+.report-btn { margin-left: auto; background: #fff; border-color: var(--line); color: var(--ink-2); }
+.drawer-head h2 { margin: 13px 0 6px; color: var(--ink); font-size: 22px; letter-spacing: -0.3px; }
+.drawer-head p { margin: 0; font-size: 12px; color: var(--muted); }
+.drawer-meta { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); }
+.drawer-meta span { font-size: 10px; color: var(--muted); display: flex; gap: 6px; }
+.drawer-meta b { color: var(--ink); font-weight: 650; }
 .section { margin-top: 20px; }
 .section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 11px; }
 .section-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -566,7 +566,7 @@ onMounted(async () => {
 .refusal-banner { margin-top: 9px; display: flex; gap: 7px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #fff3e0; color: #b45309; font-size: 10px; }
 .ai-summary { margin: 9px 0 0; font-size: 11px; line-height: 1.8; color: #496174; }
 .ai-citations { margin-top: 9px; display: flex; flex-direction: column; gap: 7px; }
-.citation { border-left: 2px solid #0fb9a6; padding: 4px 0 4px 9px; }
+.citation { border-left: 2px solid var(--teal); padding: 4px 0 4px 9px; }
 .citation-head { display: flex; flex-direction: column; gap: 2px; }
 .citation-head b { font-size: 10px; color: #24465b; }
 .citation-head span { font-size: 9px; color: #8a99ad; }
@@ -628,4 +628,9 @@ onMounted(async () => {
   :deep(.el-drawer) { width: 100% !important; }
 }
 :deep(.el-table__row) { cursor: pointer; }
+
+@media (max-width: 1400px) {
+  .events-head { flex-wrap: wrap; }
+  .events-head .page-actions { width: 100%; justify-content: flex-start; }
+}
 </style>

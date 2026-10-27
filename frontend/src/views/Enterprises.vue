@@ -35,7 +35,7 @@
 
     <div class="card">
       <el-table :data="list" v-loading="loading" style="width:100%" :row-class-name="rowClass" @row-click="openProfile">
-        <el-table-column label="企业主体" min-width="290">
+        <el-table-column label="企业主体" min-width="250">
           <template #default="{ row }">
             <div class="company-cell">
               <div class="company-avatar" :style="{ background: avatarColor(row.riskLevel) }">{{ row.name.slice(0, 1) }}</div>
@@ -54,7 +54,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="行业 / 类别" min-width="150">
+        <el-table-column label="行业 / 类别" min-width="120">
           <template #default="{ row }">
             <div class="industry">{{ row.industry || '未分类' }}</div>
             <el-tag size="small" :type="row.managementLevel === '重点' ? 'warning' : 'info'" effect="plain" style="margin-top:5px">
@@ -63,7 +63,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="生产状态" width="118">
+        <el-table-column label="生产状态" width="108">
           <template #default="{ row }">
             <el-tag size="small" :type="productionMeta(row.productionStatus).type" effect="plain">
               {{ productionMeta(row.productionStatus).label }}
@@ -72,7 +72,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="风险画像" width="196">
+        <el-table-column label="风险画像" width="180">
           <template #default="{ row }">
             <div class="risk-score-cell">
               <el-progress :percentage="row.riskScore || 0" :show-text="false" :stroke-width="7" :color="riskMeta(row.riskLevel).color" />
@@ -82,7 +82,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="点位 / 事件" width="112" align="center">
+        <el-table-column label="点位 / 事件" width="104" align="center">
           <template #default="{ row }">
             <div class="mini-metrics">
               <div><b>{{ row.pointCount }}</b><span>点位</span></div>
@@ -91,7 +91,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="联络信息" min-width="190">
+        <el-table-column v-if="showContact" label="联络信息" min-width="180">
           <template #default="{ row }">
             <div class="contact-name">{{ row.contactName || '未维护' }}<span v-if="row.contactPhone"> · {{ row.contactPhone }}</span></div>
             <div class="contact-sub">法人 {{ row.legalRepresentative || '—' }}</div>
@@ -99,7 +99,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="188" align="right" fixed="right">
+        <el-table-column label="操作" width="160" align="right" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click.stop="openProfile(row)">画像</el-button>
             <el-button link @click.stop="openEdit(row)"><el-icon><EditPen /></el-icon> 编辑</el-button>
@@ -113,7 +113,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowRight, EditPen, Location, Plus, Refresh, Search } from '@element-plus/icons-vue'
@@ -137,6 +137,11 @@ const filters = reactive({
   status: ''
 })
 const regions = BEIJING_DISTRICT_NAMES
+const showContact = ref(window.innerWidth >= 1400)
+
+function syncContactColumn() {
+  showContact.value = window.innerWidth >= 1400
+}
 
 const highRiskCount = computed(() => list.value.filter((x) => ['C', 'D'].includes(x.riskLevel)).length)
 
@@ -190,7 +195,13 @@ function openProfile(row) {
   router.push(`/enterprises/${row.id}`)
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  syncContactColumn()
+  window.addEventListener('resize', syncContactColumn)
+})
+
+onBeforeUnmount(() => window.removeEventListener('resize', syncContactColumn))
 </script>
 
 <style scoped>
@@ -204,7 +215,7 @@ onMounted(load)
 .company-name { font-size: 13px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; }
 .company-sub { margin-top: 4px; font-size: 10px; color: var(--muted); }
 .company-address {
-  margin-top: 4px; max-width: 340px; display: flex; align-items: center; gap: 3px;
+  margin-top: 4px; max-width: 100%; display: flex; align-items: center; gap: 3px;
   font-size: 9px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .row-flag {

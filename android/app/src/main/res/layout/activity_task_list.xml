@@ -44,7 +44,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:text="@string/task_list_title"
-                    android:textColor="@color/white"
+                    android:textColor="@color/text_primary"
                     android:textSize="16sp" />
 
                 <TextView
@@ -52,7 +52,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:text="@string/task_list_subtitle"
-                    android:textColor="@color/white_45"
+                    android:textColor="@color/text_secondary"
                     android:textSize="9sp" />
             </LinearLayout>
 
@@ -79,7 +79,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
-                android:textColor="@color/white"
+                android:textColor="@color/text_primary"
                 android:textSize="23sp"
                 android:text="上午好，李现场" />
 
@@ -100,7 +100,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textColor="@color/white_45"
+            android:textColor="@color/text_muted"
             android:textSize="10sp" />
 
         <LinearLayout
@@ -126,7 +126,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:text="0"
-                    android:textColor="@color/white"
+                    android:textColor="@color/text_primary"
                     android:textSize="22sp" />
 
                 <TextView
@@ -134,7 +134,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:text="@string/stat_pending"
-                    android:textColor="@color/white_45"
+                    android:textColor="@color/text_muted"
                     android:textSize="9sp" />
             </LinearLayout>
 
@@ -164,7 +164,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:text="@string/stat_active"
-                    android:textColor="@color/white_45"
+                    android:textColor="@color/text_muted"
                     android:textSize="9sp" />
             </LinearLayout>
 
@@ -186,7 +186,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:text="0"
-                    android:textColor="@color/white"
+                    android:textColor="@color/text_primary"
                     android:textSize="22sp" />
 
                 <TextView
@@ -194,7 +194,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:text="@string/stat_feedback"
-                    android:textColor="@color/white_45"
+                    android:textColor="@color/text_muted"
                     android:textSize="9sp" />
             </LinearLayout>
         </LinearLayout>

@@ -5,6 +5,9 @@
     <div class="bg-aurora aurora-b"></div>
 
     <header class="screen-top">
+      <button class="map-menu-btn" type="button" aria-label="打开导航菜单" @click="menuOpen = true">
+        <el-icon><Menu /></el-icon><span>菜单</span>
+      </button>
       <div class="screen-brand">
         <span class="screen-logo">净</span>
         <div>
@@ -36,110 +39,7 @@
       <span class="ticker-owner">值班 {{ auth.user?.name || '—' }} · {{ auth.user?.roleLabel || '监管人员' }}</span>
     </div>
 
-    <div class="kpi-grid">
-      <div v-for="kpi in kpis" :key="kpi.label" class="kpi" :class="`tone-${kpi.tone}`">
-        <div class="kpi-icon"><el-icon><component :is="kpi.icon" /></el-icon></div>
-        <div class="kpi-body">
-          <div class="kpi-label">{{ kpi.label }}</div>
-          <div class="kpi-value">{{ fmt(kpi.value) }}<small>{{ kpi.unit }}</small></div>
-          <div class="kpi-hint">{{ kpi.hint }}</div>
-        </div>
-        <span class="kpi-index">{{ kpi.index }}</span>
-      </div>
-    </div>
-
     <div class="screen-body">
-      <aside class="screen-col left-col">
-        <section class="panel rank-panel">
-          <div class="panel-head">
-            <div class="panel-title">
-              <span class="panel-kicker">REGIONAL RISK</span>
-              <h2>区域风险排行</h2>
-            </div>
-            <span class="head-note">TOP 8 · 均分</span>
-          </div>
-          <div class="rank-list">
-            <button
-              v-for="(row, index) in regionRank"
-              :key="row.region"
-              class="rank-row"
-              :class="{ active: selectedRegion === row.region }"
-              @click="selectRegion(row.region)"
-            >
-              <span class="rank-no" :class="{ hot: index < 3 }">{{ String(index + 1).padStart(2, '0') }}</span>
-              <div class="rank-main">
-                <div class="rank-top">
-                  <b>{{ row.region }}</b>
-                  <span>{{ row.count }} 家 · 高风险 {{ row.highRisk || 0 }}</span>
-                </div>
-                <div class="rank-bar"><i :style="{ width: `${Math.min(100, Number(row.avgRisk || 0))}%` }"></i></div>
-              </div>
-              <strong class="rank-score">{{ row.avgRisk }}</strong>
-            </button>
-            <div v-if="!regionRank.length" class="empty-line">暂无区域风险数据</div>
-          </div>
-        </section>
-
-        <section class="panel high-risk-panel">
-          <div class="panel-head">
-            <div class="panel-title">
-              <span class="panel-kicker">KEY WATCHLIST</span>
-              <h2>高风险企业</h2>
-            </div>
-            <router-link class="panel-link" to="/enterprises">全部 <el-icon><ArrowRight /></el-icon></router-link>
-          </div>
-          <div class="watch-list">
-            <button
-              v-for="(row, index) in watchList"
-              :key="row.id"
-              class="watch-row"
-              @click="openProfile(row)"
-            >
-              <span class="watch-avatar" :style="{ background: riskMeta(row.riskLevel).color }">{{ row.name?.slice(0, 1) }}</span>
-              <div class="watch-main">
-                <b>{{ row.name }}</b>
-                <span>{{ row.industry }} · {{ row.region }}</span>
-              </div>
-              <div class="watch-score">
-                <strong :style="{ color: riskMeta(row.riskLevel).color }">{{ row.riskScore }}</strong>
-                <small>{{ row.riskLevel }} 级</small>
-              </div>
-              <span class="watch-index">{{ String(index + 1).padStart(2, '0') }}</span>
-            </button>
-            <div v-if="!watchList.length" class="empty-line">暂无高风险企业</div>
-          </div>
-        </section>
-
-        <section class="panel quality-panel">
-          <div class="panel-head">
-            <div class="panel-title">
-              <span class="panel-kicker">DATA PIPELINE</span>
-              <h2>采集与数据质量</h2>
-            </div>
-            <span class="status-tag" :class="{ warn: (latestBatch?.failedCount || 0) > 0 }">
-              {{ latestBatch?.status === 'SUCCESS' ? '采集正常' : (latestBatch?.status || '待采集') }}
-            </span>
-          </div>
-          <div class="batch-line">
-            <div>
-              <span>最新批次</span>
-              <b class="mono">{{ latestBatch?.batchNo || '—' }}</b>
-            </div>
-            <div class="batch-rate">{{ batchRate }}<small>%</small></div>
-          </div>
-          <div class="quality-bar"><i :style="{ width: `${batchRate}%` }"></i></div>
-          <div class="quality-meta">
-            <span>{{ latestBatch?.finishedAt || '尚未完成采集' }}</span>
-            <span>接收 {{ latestBatch?.receivedCount ?? 0 }} / 应到 {{ latestBatch?.expectedCount ?? 0 }}</span>
-          </div>
-          <div class="quality-grid">
-            <div><span>今日入库</span><b>{{ fmt(overview.monitorRowsToday) }}</b><small>条</small></div>
-            <div><span>开放质量问题</span><b class="amber">{{ overview.openIssues || 0 }}</b><small>个</small></div>
-            <div><span>近 7 日问题</span><b>{{ overview.qualityIssues7d || 0 }}</b><small>条</small></div>
-            <div><span>采集失败</span><b :class="{ red: (latestBatch?.failedCount || 0) > 0 }">{{ latestBatch?.failedCount || 0 }}</b><small>条</small></div>
-          </div>
-        </section>
-      </aside>
 
       <main class="screen-col center-col">
         <section class="panel map-panel">
@@ -167,6 +67,7 @@
               :enterprises="mapEnterprises"
               :regions="regionStats"
               :layer="layer"
+              variant="dark"
               :selected-region="selectedRegion"
               :selected-enterprise-id="selectedEnterpriseId"
               @select-region="selectRegion"
@@ -264,109 +165,8 @@
           </div>
         </section>
 
-        <div class="center-bottom">
-          <section class="panel trend-panel">
-            <div class="panel-head">
-              <div class="panel-title">
-                <span class="panel-kicker">7-DAY TREND</span>
-                <h2>近 7 日事件趋势</h2>
-              </div>
-              <span class="head-note">总数 / 高风险</span>
-            </div>
-            <EChart :option="trendOption" height="116px" />
-          </section>
-          <section class="panel rule-panel">
-            <div class="panel-head">
-              <div class="panel-title">
-                <span class="panel-kicker">RULE ENGINE</span>
-                <h2>规则命中分布</h2>
-              </div>
-              <span class="head-note">全部线索</span>
-            </div>
-            <EChart :option="ruleOption" height="116px" />
-          </section>
-        </div>
       </main>
 
-      <aside class="screen-col right-col">
-        <section class="panel event-panel">
-          <div class="panel-head">
-            <div class="panel-title">
-              <span class="panel-kicker">LIVE EVENT STREAM</span>
-              <h2>实时异常事件</h2>
-            </div>
-            <span class="event-count">{{ overview.eventPending || 0 }} 件待复核</span>
-          </div>
-          <div class="event-feed">
-            <button
-              v-for="event in recentEvents.slice(0, 6)"
-              :key="event.id"
-              class="event-row"
-              @click="openEvent(event)"
-            >
-              <span class="event-priority" :class="String(event.priority || '').toLowerCase()">{{ event.priority }}</span>
-              <div class="event-main">
-                <b>{{ event.title }}</b>
-                <span>{{ event.enterpriseName }} · {{ event.pointName }}</span>
-              </div>
-              <div class="event-side">
-                <em :class="`event-status s-${String(event.status || '').toLowerCase()}`">{{ statusMeta(event.status).label }}</em>
-                <span>{{ String(event.startTime || '').slice(5) }}</span>
-              </div>
-            </button>
-            <div v-if="!recentEvents.length" class="empty-line">暂无异常事件</div>
-          </div>
-          <router-link class="panel-foot-link" to="/events">进入事件工作台，查看证据链与 AI 引用 <el-icon><ArrowRight /></el-icon></router-link>
-        </section>
-
-        <section class="panel ai-panel">
-          <div class="panel-head">
-            <div class="panel-title">
-              <span class="panel-kicker">HUMAN + AI</span>
-              <h2>人机协同研判</h2>
-            </div>
-            <span class="status-tag">可追溯</span>
-          </div>
-          <div class="ai-rings">
-            <div class="ring-block">
-              <div class="ring" :style="ringStyle(aiCoverage, '#2fe3c8')"><strong>{{ aiCoverage }}<small>%</small></strong></div>
-              <span>AI 研判覆盖</span>
-            </div>
-            <div class="ring-block">
-              <div class="ring amber" :style="ringStyle(closureRate, '#fbbf24')"><strong>{{ closureRate }}<small>%</small></strong></div>
-              <span>任务闭环率</span>
-            </div>
-          </div>
-          <div class="ai-stats">
-            <div><span>已研判</span><b>{{ overview.aiDone || 0 }}</b></div>
-            <div><span>无依据拒答</span><b class="amber">{{ overview.aiRefusal || 0 }}</b></div>
-            <div><span>待处理线索</span><b>{{ overview.cluePending || 0 }}</b></div>
-          </div>
-          <div class="ai-note">结论必须落到法规条款引用；无依据时明确拒答，须人工复核后才能下发。</div>
-        </section>
-
-        <section class="panel task-panel">
-          <div class="panel-head">
-            <div class="panel-title">
-              <span class="panel-kicker">FIELD CLOSURE</span>
-              <h2>核查任务态势</h2>
-            </div>
-            <router-link class="panel-link" to="/tasks">全部 <el-icon><ArrowRight /></el-icon></router-link>
-          </div>
-          <div class="task-list">
-            <button v-for="task in openTasks" :key="task.id" class="task-row" @click="router.push('/tasks')">
-              <span class="task-state" :class="String(task.status || '').toLowerCase()">{{ statusMeta(task.status).label }}</span>
-              <div class="task-main">
-                <b>{{ task.title }}</b>
-                <span>{{ task.enterpriseName }} · 截止 {{ String(task.dueAt || '').slice(5) }}</span>
-              </div>
-              <span v-if="task.slaStatus === 'OVERDUE'" class="task-overdue">逾期</span>
-              <span v-else class="task-urge">督办 {{ task.urgeCount || 0 }}</span>
-            </button>
-            <div v-if="!openTasks.length" class="empty-line">暂无进行中的核查任务</div>
-          </div>
-        </section>
-      </aside>
     </div>
 
     <footer class="screen-footer">
@@ -374,6 +174,36 @@
       <span>最近批次 {{ latestBatch?.batchNo || '—' }} · {{ latestBatch?.finishedAt || '—' }}</span>
       <span>数据仅用于毕业设计演示，不接入真实企业生产数据</span>
     </footer>
+
+    <div v-if="menuOpen" class="map-menu-mask" @click="menuOpen = false"></div>
+    <aside class="map-menu" :class="{ open: menuOpen }" aria-label="导航菜单">
+      <div class="map-menu-head">
+        <div class="map-menu-brand">
+          <span class="map-menu-logo">净</span>
+          <div><b>净源智研</b><small>监管工作台</small></div>
+        </div>
+        <button class="map-menu-close" type="button" aria-label="关闭菜单" @click="menuOpen = false">×</button>
+      </div>
+      <div class="map-menu-body">
+        <section v-for="group in menuGroups" :key="group.label" class="map-menu-group">
+          <div class="map-menu-caption">{{ group.label }}</div>
+          <router-link
+            v-for="item in group.items"
+            :key="item.path"
+            :to="item.path"
+            class="map-menu-item"
+            :class="{ active: route.path === item.path }"
+            @click="menuOpen = false"
+          >
+            <el-icon><component :is="item.icon" /></el-icon><span>{{ item.label }}</span>
+          </router-link>
+        </section>
+      </div>
+      <div class="map-menu-foot">
+        <div><b>{{ auth.user?.name || '未登录' }}</b><span>{{ auth.user?.roleLabel || '—' }}</span></div>
+        <button type="button" @click="logout"><el-icon><SwitchButton /></el-icon>退出</button>
+      </div>
+    </aside>
 
     <div v-if="loading && !overview.enterpriseCount" class="screen-loading">
       <span class="scan-line"></span>
@@ -391,20 +221,20 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  ArrowRight, CircleCheck, Connection, DataLine, Download, FullScreen,
-  OfficeBuilding, Refresh, VideoPlay, Warning
+  ArrowRight, FullScreen, Menu, Refresh, SwitchButton, VideoPlay
 } from '@element-plus/icons-vue'
 import api from '../api'
-import EChart from '../components/EChart.vue'
 import BeijingRiskMap from '../components/BeijingRiskMap.vue'
-import { statusMeta } from '../utils/labels'
 import { productionMeta } from '../utils/dicts'
-import { auth, hasRole } from '../store'
+import { auth, clearAuth, hasRole } from '../store'
+import { menuGroups } from '../utils/menus'
 
+const route = useRoute()
 const router = useRouter()
+const menuOpen = ref(false)
 const pageRef = ref(null)
 const mapRef = ref(null)
 const overview = ref({})
@@ -423,43 +253,15 @@ const canMaintain = computed(() => hasRole('reviewer', 'admin'))
 const latestBatch = computed(() => overview.value.latestBatch || null)
 const mapEnterprises = computed(() => overview.value.mapEnterprises || [])
 const regionStats = computed(() => overview.value.regionStats || [])
-const recentEvents = computed(() => overview.value.recentEvents || [])
-const openTasks = computed(() => overview.value.openTasks || [])
 const riskRanking = computed(() => overview.value.riskRanking || [])
 
-const regionRank = computed(() =>
-  regionStats.value
-    .slice()
-    .sort((a, b) => Number(b.avgRisk || 0) - Number(a.avgRisk || 0))
-    .slice(0, 8)
-)
-
-const watchList = computed(() =>
-  riskRanking.value.filter((item) => ['C', 'D'].includes(item.riskLevel)).slice(0, 4)
-)
 
 const p1Count = computed(() => {
   const row = (overview.value.eventPriorityStats || []).find((item) => item.priority === 'P1')
   return Number(row?.count || 0)
 })
 
-const aiCoverage = computed(() => {
-  const total = Number(overview.value.totalClues || 0)
-  if (!total) return 0
-  return Math.round((Number(overview.value.aiDone || 0) / total) * 100)
-})
 
-const closureRate = computed(() => {
-  const value = Number(overview.value.closureRate || 0)
-  return Math.round(value * 10) / 10
-})
-
-const batchRate = computed(() => {
-  const expected = Number(latestBatch.value?.expectedCount || 0)
-  const received = Number(latestBatch.value?.receivedCount || 0)
-  if (!expected) return 0
-  return Math.min(100, Math.round((received * 1000) / expected) / 10)
-})
 
 const selectedEnterpriseInfo = computed(() => {
   const id = String(selectedEnterpriseId.value || '')
@@ -507,164 +309,7 @@ const clockText = computed(() => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`
 })
 
-const kpis = computed(() => [
-  {
-    label: '在管企业',
-    value: overview.value.activeEnterpriseCount || 0,
-    unit: '家',
-    hint: `监测点位 ${overview.value.pointCount || 0} 个`,
-    icon: OfficeBuilding,
-    tone: 'teal',
-    index: '01'
-  },
-  {
-    label: '高风险企业',
-    value: overview.value.highRiskCount || 0,
-    unit: '家',
-    hint: 'C / D 级重点监管',
-    icon: Warning,
-    tone: 'red',
-    index: '02'
-  },
-  {
-    label: '待复核事件',
-    value: overview.value.eventPending || 0,
-    unit: '件',
-    hint: `P1 优先 ${p1Count.value} 件`,
-    icon: DataLine,
-    tone: 'amber',
-    index: '03'
-  },
-  {
-    label: '待处理线索',
-    value: overview.value.cluePending || 0,
-    unit: '条',
-    hint: `AI 已研判 ${overview.value.aiDone || 0} 条`,
-    icon: Connection,
-    tone: 'blue',
-    index: '04'
-  },
-  {
-    label: '任务闭环率',
-    value: closureRate.value,
-    unit: '%',
-    hint: `已关闭 ${overview.value.taskClosed || 0} / ${(overview.value.taskClosed || 0) + (overview.value.taskOpen || 0)} 件`,
-    icon: CircleCheck,
-    tone: 'teal',
-    index: '05'
-  },
-  {
-    label: '今日入库数据',
-    value: overview.value.monitorRowsToday || 0,
-    unit: '条',
-    hint: `开放质量问题 ${overview.value.openIssues || 0} 个`,
-    icon: Download,
-    tone: 'blue',
-    index: '06'
-  }
-])
 
-const trendOption = computed(() => {
-  const data = overview.value.eventTrend || []
-  return {
-    backgroundColor: 'transparent',
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(6,23,31,0.96)',
-      borderColor: 'rgba(64,160,165,0.55)',
-      textStyle: { color: '#dcf7f4', fontSize: 11 }
-    },
-    legend: { right: 0, top: 0, itemWidth: 9, itemHeight: 9, textStyle: { color: '#7e9fa5', fontSize: 10 } },
-    grid: { left: 36, right: 12, top: 28, bottom: 22 },
-    xAxis: {
-      type: 'category',
-      data: data.map((item) => String(item.bizDay).slice(5)),
-      axisLine: { lineStyle: { color: 'rgba(96,150,156,0.35)' } },
-      axisTick: { show: false },
-      axisLabel: { color: '#74949a', fontSize: 9 }
-    },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { color: 'rgba(96,150,156,0.15)', type: 'dashed' } },
-      axisLabel: { color: '#74949a', fontSize: 9 }
-    },
-    series: [
-      {
-        name: '事件总数',
-        type: 'bar',
-        barWidth: 13,
-        data: data.map((item) => item.total),
-        itemStyle: {
-          borderRadius: [4, 4, 0, 0],
-          color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-            colorStops: [{ offset: 0, color: 'rgba(47,227,200,0.9)' }, { offset: 1, color: 'rgba(47,227,200,0.16)' }]
-          }
-        }
-      },
-      {
-        name: '高风险',
-        type: 'line',
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 5,
-        data: data.map((item) => item.highCount),
-        lineStyle: { width: 2, color: '#fbbf24' },
-        itemStyle: { color: '#fbbf24' },
-        areaStyle: {
-          color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-            colorStops: [{ offset: 0, color: 'rgba(251,191,36,0.20)' }, { offset: 1, color: 'rgba(251,191,36,0)' }]
-          }
-        }
-      }
-    ]
-  }
-})
-
-const ruleOption = computed(() => {
-  const data = (overview.value.ruleStats || []).slice(0, 6).reverse()
-  return {
-    backgroundColor: 'transparent',
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow' },
-      backgroundColor: 'rgba(6,23,31,0.96)',
-      borderColor: 'rgba(64,160,165,0.55)',
-      textStyle: { color: '#dcf7f4', fontSize: 11 }
-    },
-    grid: { left: 8, right: 28, top: 8, bottom: 6, containLabel: true },
-    xAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { color: 'rgba(96,150,156,0.15)', type: 'dashed' } },
-      axisLabel: { color: '#74949a', fontSize: 9 }
-    },
-    yAxis: {
-      type: 'category',
-      data: data.map((item) => item.ruleName),
-      axisTick: { show: false },
-      axisLine: { show: false },
-      axisLabel: { color: '#9db8bc', fontSize: 10 }
-    },
-    series: [{
-      type: 'bar',
-      barWidth: 9,
-      data: data.map((item) => item.count),
-      itemStyle: {
-        borderRadius: [0, 6, 6, 0],
-        color: {
-          type: 'linear', x: 0, y: 0, x2: 1, y2: 0,
-          colorStops: [{ offset: 0, color: 'rgba(47,227,200,0.22)' }, { offset: 1, color: '#2fe3c8' }]
-        }
-      },
-      label: { show: true, position: 'right', color: '#8fb5b9', fontSize: 9 }
-    }]
-  }
-})
-
-function fmt(value) {
-  return Number(value || 0).toLocaleString('zh-CN')
-}
 
 function riskMeta(level) {
   return {
@@ -675,9 +320,11 @@ function riskMeta(level) {
   }[level] || { color: '#94a3b8', soft: 'rgba(148,163,184,0.14)' }
 }
 
-function ringStyle(percent, color) {
-  const safe = Math.max(0, Math.min(100, Number(percent || 0)))
-  return { background: `conic-gradient(${color} ${safe}%, rgba(255,255,255,0.07) ${safe}% 100%)` }
+
+function logout() {
+  clearAuth()
+  menuOpen.value = false
+  router.replace('/login')
 }
 
 function selectRegion(name) {
@@ -713,9 +360,6 @@ function editEnterprise(row) {
   router.push(`/enterprises/${row.id}?edit=1`)
 }
 
-function openEvent(event) {
-  router.push({ path: '/events', query: { id: event.id } })
-}
 
 function goEnterprises() {
   router.push('/enterprises')
@@ -735,10 +379,6 @@ async function load() {
       const exists = [...(data.mapEnterprises || []), ...(data.riskRanking || [])]
         .some((item) => String(item.id) === String(selectedEnterpriseId.value))
       if (!exists) selectedEnterpriseId.value = ''
-    }
-    if (!selectedEnterpriseId.value && !selectedRegion.value && (data.riskRanking || []).length) {
-      const first = (data.riskRanking || [])[0]
-      selectedEnterpriseId.value = first.id
     }
   } catch (error) {
     loadError.value = error?.response?.data?.message || error?.message || '请求失败'
@@ -805,19 +445,16 @@ onBeforeUnmount(() => {
   --screen-amber: #fbbf24;
   --screen-red: #f87171;
   position: relative;
-  min-height: calc(100vh - 78px);
+  height: 100vh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   padding: 12px 22px 12px;
   color: var(--screen-text);
   background:
     radial-gradient(circle at 50% 0%, rgba(18, 78, 81, 0.18), transparent 44%),
     linear-gradient(180deg, #061923 0%, #04121b 46%, #030d14 100%);
   overflow: hidden;
-}
-
-:global(.screen-shell .content) {
-  padding: 0 !important;
-  max-width: none !important;
-  background: #04121b;
 }
 
 .bigscreen:fullscreen {
@@ -867,6 +504,7 @@ onBeforeUnmount(() => {
 .screen-top {
   position: relative;
   z-index: 2;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 22px;
@@ -976,6 +614,7 @@ onBeforeUnmount(() => {
 .ticker {
   position: relative;
   z-index: 2;
+  flex: 0 0 auto;
   margin-top: 9px;
   height: 32px;
   display: flex;
@@ -1009,6 +648,7 @@ onBeforeUnmount(() => {
 .kpi-grid {
   position: relative;
   z-index: 2;
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 9px;
@@ -1081,14 +721,16 @@ onBeforeUnmount(() => {
 .screen-body {
   position: relative;
   z-index: 2;
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 292px minmax(460px, 1fr) 326px;
+  grid-template-columns: 1fr;
   gap: 12px;
   margin-top: 10px;
   align-items: stretch;
 }
-.screen-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.center-col { min-width: 0; }
+.screen-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow: hidden; }
+.center-col { min-width: 0; min-height: 0; }
 
 .panel {
   position: relative;
@@ -1150,7 +792,7 @@ onBeforeUnmount(() => {
 }
 .empty-line { padding: 16px 14px; text-align: center; color: #5d7f85; font-size: 10px; }
 
-.rank-panel { flex: 1.5; min-height: 304px; }
+.rank-panel { flex: 0 0 auto; min-height: 0; }
 .rank-list { padding: 0 9px 10px; overflow: auto; }
 .rank-row {
   width: 100%;
@@ -1202,8 +844,10 @@ onBeforeUnmount(() => {
 }
 .rank-score { width: 28px; text-align: right; font-size: 12px; color: #e8fffd; font-weight: 600; }
 
-.high-risk-panel { flex: 0.62; min-height: 122px; }
-.watch-list { padding: 0 9px 9px; }
+.high-risk-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.watch-list { flex: 1; min-height: 0; padding: 0 9px 9px; overflow: auto; }
+.watch-list::-webkit-scrollbar { width: 3px; }
+.watch-list::-webkit-scrollbar-thumb { background: rgba(79, 144, 150, 0.28); border-radius: 3px; }
 .watch-row {
   width: 100%;
   display: flex;
@@ -1265,7 +909,7 @@ onBeforeUnmount(() => {
 .amber { color: #fbbf24 !important; }
 .red { color: #f87171 !important; }
 
-.map-panel { flex: 1; min-height: 452px; display: flex; flex-direction: column; }
+.map-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .map-head { padding-bottom: 8px; }
 .map-head-tools { display: flex; align-items: center; gap: 7px; }
 .layer-switch { display: flex; padding: 2px; border: 1px solid rgba(56, 119, 129, 0.3); border-radius: 7px; background: rgba(6, 27, 37, 0.6); }
@@ -1295,7 +939,7 @@ onBeforeUnmount(() => {
 .map-stage {
   position: relative;
   flex: 1;
-  min-height: 358px;
+  min-height: 0;
   margin: 0 8px 8px;
   border: 1px solid rgba(56, 119, 129, 0.16);
   border-radius: 8px;
@@ -1462,9 +1106,9 @@ onBeforeUnmount(() => {
 .trend-panel :deep(.echart), .rule-panel :deep(.echart) { flex: 1; min-height: 0 !important; }
 .trend-panel .panel-head, .rule-panel .panel-head { padding: 10px 15px 0; }
 
-.event-panel { flex: 1.38; min-height: 276px; display: flex; flex-direction: column; }
+.event-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .event-count { font-size: 8px; color: #fbbf24; }
-.event-feed { flex: 1; padding: 0 8px; overflow: auto; }
+.event-feed { flex: 1; min-height: 0; padding: 0 8px; overflow: auto; }
 .event-feed::-webkit-scrollbar { width: 3px; }
 .event-feed::-webkit-scrollbar-thumb { background: rgba(79, 144, 150, 0.28); border-radius: 3px; }
 .event-row {
@@ -1571,9 +1215,40 @@ onBeforeUnmount(() => {
 .task-overdue { color: #f87171; font-size: 8px; }
 .task-urge { color: #6b8c91; font-size: 7px; }
 
+.ops-strip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+}
+.ops-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ops-metrics span { display: block; font-size: 8px; color: var(--screen-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ops-metrics b { display: block; margin-top: 3px; font-size: 15px; line-height: 1; color: var(--screen-text); font-variant-numeric: tabular-nums; }
+.ops-metrics small { margin-left: 1px; font-size: 8px; color: var(--screen-muted); }
+.ops-links { display: flex; gap: 6px; }
+.ops-links a {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid var(--panel-line);
+  border-radius: 6px;
+  color: var(--screen-teal);
+  font-size: 9px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ops-links a:hover { background: rgba(47, 227, 200, 0.06); }
+.ops-links a .el-icon { font-size: 9px; }
+
 .screen-footer {
   position: relative;
   z-index: 2;
+  flex: 0 0 auto;
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -1613,7 +1288,7 @@ onBeforeUnmount(() => {
 @keyframes inspector-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (max-width: 1540px) {
-  .screen-body { grid-template-columns: 265px minmax(420px, 1fr) 296px; }
+  .screen-body { grid-template-columns: 1fr; }
   .screen-brand { min-width: 340px; }
   .screen-brand h1 { font-size: 20px; }
   .screen-meta { gap: 10px; }
@@ -1625,7 +1300,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1320px) {
-  .screen-body { grid-template-columns: 245px minmax(380px, 1fr) 275px; }
+  .screen-body { grid-template-columns: 1fr; }
   .screen-brand { min-width: 300px; }
   .screen-brand h1 { font-size: 18px; }
   .screen-date { display: none; }
@@ -1636,18 +1311,133 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1100px) {
-  .bigscreen { padding: 12px; }
+  .bigscreen { height: auto; min-height: calc(100vh - 68px); overflow: visible; padding: 12px; }
   .screen-body { grid-template-columns: 1fr; }
-  .screen-col { display: grid; grid-template-columns: 1fr 1fr; }
+  .screen-col { display: flex; overflow: visible; }
   .center-col { display: flex; }
-  .left-col .quality-panel { grid-column: span 2; }
-  .right-col .task-panel { grid-column: span 2; }
-  .map-panel { min-height: 480px; }
+  .map-panel { min-height: 420px; }
   .kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .screen-top { flex-wrap: wrap; }
   .screen-meta { order: 3; width: 100%; justify-content: flex-start; }
-  .center-bottom { height: auto; }
-  .trend-panel, .rule-panel { height: 180px; }
-  .screen-footer { flex-direction: column; }
+  .screen-footer { display: none; }
 }
+
+@media (max-height: 820px) and (min-width: 1101px) {
+  .screen-footer { display: none; }
+  .screen-top { padding-bottom: 6px; }
+  .ticker { height: 28px; margin-top: 6px; }
+  .kpi-grid { margin-top: 7px; }
+  .kpi { min-height: 72px; padding: 8px 12px; }
+  .screen-body { margin-top: 7px; }
+}
+</style>
+
+<style scoped>
+.map-menu-btn {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(47, 227, 200, 0.28);
+  border-radius: 8px;
+  background: rgba(13, 43, 53, 0.72);
+  color: #a7c8cb;
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.map-menu-btn:hover { border-color: rgba(47, 227, 200, 0.48); color: #dffffa; }
+.map-menu-btn .el-icon { font-size: 13px; }
+
+.map-menu-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(2, 10, 15, 0.62);
+  backdrop-filter: blur(2px);
+}
+.map-menu {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 61;
+  width: 270px;
+  max-width: 86vw;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #071e28, #04121b);
+  border-right: 1px solid rgba(56, 119, 129, 0.38);
+  box-shadow: 18px 0 48px rgba(0, 0, 0, 0.4);
+  transform: translateX(-102%);
+  transition: transform 0.24s ease;
+}
+.map-menu.open { transform: translateX(0); }
+.map-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px 16px 14px;
+  border-bottom: 1px solid rgba(56, 119, 129, 0.24);
+}
+.map-menu-brand { display: flex; align-items: center; gap: 10px; }
+.map-menu-logo {
+  width: 34px; height: 34px; border-radius: 9px;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, #2fe3c8, #0a7a71);
+  color: #031418; font-size: 18px; font-weight: 800;
+}
+.map-menu-brand b { display: block; font-size: 14px; color: #e9fffd; letter-spacing: 0.4px; }
+.map-menu-brand small { display: block; margin-top: 2px; font-size: 8px; color: #6e9399; letter-spacing: 0.4px; }
+.map-menu-close {
+  width: 28px; height: 28px; border: 1px solid rgba(56, 119, 129, 0.3);
+  border-radius: 7px; background: transparent; color: #8fb2b7; font-size: 17px; cursor: pointer;
+}
+.map-menu-close:hover { color: #e9fffd; border-color: rgba(47, 227, 200, 0.4); }
+.map-menu-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 10px 16px; }
+.map-menu-body::-webkit-scrollbar { width: 3px; }
+.map-menu-body::-webkit-scrollbar-thumb { background: rgba(79, 144, 150, 0.28); border-radius: 3px; }
+.map-menu-group { margin-top: 10px; }
+.map-menu-group:first-child { margin-top: 2px; }
+.map-menu-caption {
+  padding: 0 10px 5px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #547980;
+}
+.map-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #a7c8cb;
+  font-size: 12px;
+  text-decoration: none;
+}
+.map-menu-item .el-icon { font-size: 15px; color: #6f969c; }
+.map-menu-item:hover { background: rgba(47, 227, 200, 0.06); color: #e9fffd; }
+.map-menu-item:hover .el-icon { color: #2fe3c8; }
+.map-menu-item.active { background: rgba(47, 227, 200, 0.12); border-color: rgba(47, 227, 200, 0.22); color: #b9fff7; }
+.map-menu-item.active .el-icon { color: #2fe3c8; }
+.map-menu-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 16px;
+  border-top: 1px solid rgba(56, 119, 129, 0.24);
+}
+.map-menu-foot b { display: block; font-size: 11px; color: #d8f3f1; }
+.map-menu-foot span { display: block; margin-top: 2px; font-size: 8px; color: #6e9399; }
+.map-menu-foot button {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 28px; padding: 0 9px;
+  border: 1px solid rgba(56, 119, 129, 0.32); border-radius: 6px;
+  background: transparent; color: #8fb2b7; font-size: 9px; cursor: pointer;
+}
+.map-menu-foot button:hover { color: #f87171; border-color: rgba(248,113,113,0.4); }
 </style>

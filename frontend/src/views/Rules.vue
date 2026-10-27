@@ -23,7 +23,7 @@
             <el-switch
               :model-value="rule.enabled"
               :disabled="!isAdmin"
-              active-color="#0fb9a6"
+              active-color="#168779"
               @change="(value) => toggle(rule, value)"
             />
             <el-button v-if="isAdmin" link type="primary" @click="openEdit(rule)"><el-icon><Edit /></el-icon> 编辑</el-button>
@@ -57,7 +57,7 @@
           <el-input v-model="editing.description" type="textarea" :rows="3" />
         </el-form-item>
         <el-form-item label="启用">
-          <el-switch v-model="editing.enabled" active-color="#0fb9a6" />
+          <el-switch v-model="editing.enabled" active-color="#168779" />
         </el-form-item>
       </el-form>
       <template #footer>

@@ -22,7 +22,7 @@
 
     <div class="card" style="margin-top:18px">
       <el-table :data="batches" v-loading="loading" style="width:100%">
-        <el-table-column label="批次" min-width="210">
+        <el-table-column label="批次" min-width="200">
           <template #default="{ row }">
             <div class="batch-no">{{ row.batchNo }}</div>
             <div class="batch-source">{{ row.source }} · {{ row.bizDate }}</div>
@@ -42,8 +42,8 @@
           <template #default="{ row }"><span class="mono success">{{ row.successCount }}</span> / <span class="mono fail">{{ row.failedCount }}</span></template>
         </el-table-column>
         <el-table-column label="开始时间" width="160" prop="startedAt" />
-        <el-table-column label="结束时间" width="160" prop="finishedAt" />
-        <el-table-column label="说明" min-width="260" prop="message" show-overflow-tooltip />
+        <el-table-column v-if="showEndedAt" label="结束时间" width="160" prop="finishedAt" />
+        <el-table-column label="说明" min-width="220" prop="message" show-overflow-tooltip />
       </el-table>
     </div>
 
@@ -71,7 +71,7 @@
         <el-form-item label="鉴权方式"><el-input v-model="editingSource.authType" /></el-form-item>
         <el-form-item label="版本"><el-input v-model="editingSource.version" style="width:180px" /></el-form-item>
         <el-form-item label="说明"><el-input v-model="editingSource.description" type="textarea" :rows="3" /></el-form-item>
-        <el-form-item label="启用"><el-switch v-model="editingSource.enabled" active-color="#0fb9a6" /></el-form-item>
+        <el-form-item label="启用"><el-switch v-model="editingSource.enabled" active-color="#168779" /></el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="sourceVisible = false">取消</el-button>
@@ -94,13 +94,18 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CircleCheck, Edit, Refresh, VideoPlay } from '@element-plus/icons-vue'
 import api from '../api'
 import { hasRole } from '../store'
 
 const loading = ref(false)
+const showEndedAt = ref(window.innerWidth >= 1440)
+
+function syncMoreColumns() {
+  showEndedAt.value = window.innerWidth >= 1440
+}
 const collecting = ref(false)
 const savingSource = ref(false)
 const batches = ref([])
@@ -111,9 +116,9 @@ const isAdmin = hasRole('admin')
 
 const latest = computed(() => batches.value[0] || {})
 const cards = computed(() => [
-  { label: '最近批次', value: latest.value.batchNo?.slice(-8) || '—', hint: latest.value.bizDate || '暂无采集', color: '#13253d' },
+  { label: '最近批次', value: latest.value.batchNo ? '…' + latest.value.batchNo.slice(-8) : '—', hint: latest.value.bizDate || '暂无采集', color: '#13253d' },
   { label: '应收数据', value: latest.value.expectedCount || 0, hint: '按日点位 × 污染物 × 24h', color: '#3b82f6' },
-  { label: '实收数据', value: latest.value.receivedCount || 0, hint: `成功 ${latest.value.successCount || 0} 条`, color: '#0fb9a6' },
+  { label: '实收数据', value: latest.value.receivedCount || 0, hint: `成功 ${latest.value.successCount || 0} 条`, color: '#168779' },
   { label: '失败数据', value: latest.value.failedCount || 0, hint: '失败明细会保留并支持补采', color: '#ef4444' }
 ])
 
@@ -172,7 +177,14 @@ async function runCollect() {
   }
 }
 
-onMounted(() => { load(); loadSources() })
+onMounted(() => {
+  load()
+  loadSources()
+  syncMoreColumns()
+  window.addEventListener('resize', syncMoreColumns)
+})
+
+onBeforeUnmount(() => window.removeEventListener('resize', syncMoreColumns))
 </script>
 
 <style scoped>
@@ -187,7 +199,7 @@ onMounted(() => { load(); loadSources() })
 .success { color: #16a34a; }
 .fail { color: #dc2626; }
 .source-row { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 11px; background: #f9fcfe; border: 1px solid #eef5fa; margin-bottom: 8px; }
-.source-icon { width: 40px; height: 30px; border-radius: 8px; background: #e8f8f5; color: #0a9487; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; flex-shrink: 0; }
+.source-icon { width: 40px; height: 30px; border-radius: 8px; background: #e8f3f1; color: #0d6e64; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
 .source-main { flex: 1; min-width: 0; }
 .source-main b { display: block; font-size: 11px; color: var(--ink); }
 .source-main span { display: block; margin-top: 3px; font-size: 10px; color: var(--teal-dark); font-family: "Cascadia Code", Consolas, monospace; }

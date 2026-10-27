@@ -202,7 +202,7 @@
             </div>
           </div>
           <el-table :data="packages" style="width:100%" class="hub-table" @row-click="openPackage">
-            <el-table-column label="数据包 / 数据集" min-width="230">
+            <el-table-column label="数据包 / 数据集" min-width="185">
               <template #default="{ row }">
                 <div class="package-cell">
                   <span class="package-mark"><el-icon><Box /></el-icon></span>
@@ -213,10 +213,10 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="记录数" width="88" align="right">
+            <el-table-column v-if="packageTier === 'full'" label="记录数" width="88" align="right">
               <template #default="{ row }"><span class="record-count">{{ fmt(row.recordCount) }}</span></template>
             </el-table-column>
-            <el-table-column label="分发" width="116">
+            <el-table-column v-if="packageTier !== 'mini'" label="分发" width="100">
               <template #default="{ row }">
                 <div class="dispatch-summary">
                   <span>{{ row.successCount || 0 }}/{{ row.dispatchCount || 0 }}</span>
@@ -225,15 +225,15 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="状态" width="104">
+            <el-table-column label="状态" width="96">
               <template #default="{ row }">
                 <span class="status-pill" :class="packageStatus(row.status).tone">{{ packageStatus(row.status).label }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="发布时间" width="128">
+            <el-table-column v-if="packageTier === 'full'" label="发布时间" width="128">
               <template #default="{ row }"><span class="table-time">{{ row.createdAt }}</span></template>
             </el-table-column>
-            <el-table-column label="" width="120" align="right">
+            <el-table-column label="" width="110" align="right">
               <template #default="{ row }">
                 <button class="table-link" @click.stop="openPackage(row)">详情</button>
                 <button class="table-link" @click.stop="downloadPackage(row)">下载</button>
@@ -490,7 +490,12 @@ const subscriberVisible = ref(false)
 const editingSubscriberId = ref(null)
 const savingSubscriber = ref(false)
 const origin = typeof window === 'undefined' ? 'http://localhost:8088' : window.location.origin
+const packageTier = ref(window.innerWidth >= 1800 ? 'full' : window.innerWidth >= 1360 ? 'compact' : 'mini')
 let timer = null
+
+function syncPackageTier() {
+  packageTier.value = window.innerWidth >= 1800 ? 'full' : window.innerWidth >= 1360 ? 'compact' : 'mini'
+}
 
 const canMaintain = computed(() => hasRole('reviewer', 'admin'))
 const catalogs = computed(() => overview.value.catalogs || [])
@@ -878,6 +883,8 @@ async function copyText(text) {
 
 onMounted(async () => {
   await load()
+  syncPackageTier()
+  window.addEventListener('resize', syncPackageTier)
   timer = window.setInterval(() => {
     if (!publishVisible.value && !subscriberVisible.value && !packageVisible.value) load()
   }, 60000)
@@ -885,33 +892,33 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.clearInterval(timer)
+  window.removeEventListener('resize', syncPackageTier)
 })
 </script>
 
 <style scoped>
 .hub-page {
-  --gov-navy: #0b2f56;
-  --gov-blue: #165a9a;
-  --gov-teal: #168f7d;
-  --gov-gold: #c7a34b;
+  --gov-navy: var(--ink);
+  --gov-blue: #3b73a6;
+  --gov-teal: var(--teal);
+  --gov-gold: #a96c12;
   position: relative;
   padding-bottom: 8px;
 }
 .hub-hero {
   position: relative;
-  min-height: 158px;
+  min-height: 142px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 25px 28px;
+  padding: 21px 22px;
   overflow: hidden;
-  border-radius: 20px;
-  color: #f1fbff;
-  background:
-    radial-gradient(circle at 84% 10%, rgba(48, 182, 187, 0.2), transparent 34%),
-    linear-gradient(120deg, #071f3d 0%, #0c3b65 52%, #0b5b67 100%);
-  box-shadow: 0 14px 34px rgba(11, 47, 86, 0.18);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: var(--shadow);
 }
 .hub-hero::after {
   content: "";
@@ -921,9 +928,11 @@ onBeforeUnmount(() => {
   width: 280px;
   height: 280px;
   border-radius: 50%;
-  border: 1px solid rgba(197, 238, 238, 0.12);
-  box-shadow: 0 0 0 34px rgba(197, 238, 238, 0.035), 0 0 0 68px rgba(197, 238, 238, 0.025);
+  border: 1px solid rgba(22, 135, 121, 0.1);
+  box-shadow: 0 0 0 30px rgba(22, 135, 121, 0.025), 0 0 0 60px rgba(22, 135, 121, 0.018);
 }
+.hub-hero::after,
+.hub-hero .hero-grid { display: none; }
 .hero-grid {
   position: absolute;
   inset: 0;
@@ -942,37 +951,37 @@ onBeforeUnmount(() => {
   gap: 17px;
 }
 .hero-seal {
-  width: 62px;
-  height: 62px;
-  border-radius: 16px;
+  width: 54px;
+  height: 54px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(145deg, #d5b561, #a98136);
-  border: 1px solid rgba(255, 247, 211, 0.6);
-  color: #102f45;
-  font-size: 29px;
-  font-weight: 800;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+  background: var(--teal-soft);
+  border: 1px solid #d5e8e4;
+  color: var(--teal-dark);
+  font-size: 25px;
+  font-weight: 700;
+  box-shadow: none;
   flex-shrink: 0;
 }
 .hero-eyebrow {
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 8px;
   letter-spacing: 2.2px;
-  color: #86d8d0;
+  color: var(--teal-dark);
 }
 .hero-copy h1 {
   margin: 7px 0 5px;
-  font-size: 26px;
+  font-size: 23px;
   line-height: 1.25;
-  letter-spacing: 1px;
+  letter-spacing: 0;
   font-weight: 700;
-  color: #f2fdff;
+  color: var(--ink);
 }
 .hero-copy p {
   margin: 0;
-  color: rgba(218, 243, 246, 0.64);
+  color: var(--muted);
   font-size: 11px;
 }
 .hero-side {
@@ -987,9 +996,9 @@ onBeforeUnmount(() => {
   gap: 7px;
   padding: 5px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(112, 225, 215, 0.28);
-  background: rgba(111, 226, 214, 0.09);
-  color: #8ef1e6;
+  border: 1px solid #cfe4df;
+  background: #edf6f3;
+  color: var(--teal-dark);
   font-size: 10px;
 }
 .hero-live i,
@@ -997,13 +1006,13 @@ onBeforeUnmount(() => {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #59e3d5;
-  box-shadow: 0 0 0 4px rgba(89, 227, 213, 0.12);
+  background: #32916e;
+  box-shadow: 0 0 0 3px #e1efe8;
   animation: hub-pulse 2s ease-in-out infinite;
 }
 .hero-updated {
   margin-top: 8px;
-  color: rgba(206, 238, 241, 0.48);
+  color: var(--muted-2);
   font-size: 9px;
 }
 .hero-actions {
@@ -1016,9 +1025,9 @@ onBeforeUnmount(() => {
 .hub-btn {
   height: 32px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.17);
-  background: rgba(255, 255, 255, 0.08);
-  color: #dff7f6;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-2);
   padding: 0 10px;
   display: inline-flex;
   align-items: center;
@@ -1027,18 +1036,19 @@ onBeforeUnmount(() => {
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.hub-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.hub-btn:hover { background: #f5f8f8; border-color: #cddcdd; }
 .hub-btn.primary {
-  border-color: rgba(93, 229, 215, 0.45);
-  background: linear-gradient(135deg, #2bc9b8, #168f7d);
-  color: #052a2b;
-  font-weight: 700;
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #fff;
+  font-weight: 600;
 }
 .hub-btn.gold {
-  border-color: rgba(237, 205, 121, 0.4);
-  color: #f4d98f;
+  border-color: #ead9b6;
+  background: #fbf7ee;
+  color: #8b6017;
 }
-.hub-btn.ghost { color: #b4dadd; }
+.hub-btn.ghost { color: var(--muted); }
 
 .route-bar {
   display: flex;

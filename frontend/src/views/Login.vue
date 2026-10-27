@@ -110,7 +110,7 @@ const form = reactive({ username: 'analyst', password: '123456' })
 
 const roles = [
   { username: 'analyst', password: '123456', label: '监测分析人员', desc: '画像 · 证据 · AI 研判', short: '析', color: 'linear-gradient(135deg,#2563eb,#60a5fa)' },
-  { username: 'reviewer', password: '123456', label: '审核人员', desc: '确认线索 · 下发 · 闭环', short: '审', color: 'linear-gradient(135deg,#0f8f84,#2dd4bf)' },
+  { username: 'reviewer', password: '123456', label: '审核人员', desc: '确认线索 · 下发 · 闭环', short: '审', color: 'linear-gradient(135deg,#0d6e64,#3b9e92)' },
   { username: 'inspector', password: '123456', label: '现场核查人员', desc: '接单 · 取证 · 反馈', short: '查', color: 'linear-gradient(135deg,#b7791f,#f6c453)' },
   { username: 'admin', password: '123456', label: '系统管理员', desc: '规则 · 数据源 · 权限', short: '管', color: 'linear-gradient(135deg,#475569,#94a3b8)' }
 ]
@@ -120,7 +120,7 @@ async function doLogin(username, password, target) {
   try {
     const { data } = await api.post('/auth/login', { username, password })
     setAuth(data)
-    ElMessage.success(`欢迎，${data.name}`)
+    ElMessage.success({ message: `欢迎，${data.name}`, duration: 1600 })
     router.replace(target || route.query.redirect || '/dashboard')
   } finally {
     loading.value = false
@@ -151,18 +151,15 @@ function mobileLogin() {
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(440px, 0.92fr);
-  background: #f4f8fc;
+  background: var(--bg);
 }
 
 .login-brand {
   position: relative;
   overflow: hidden;
-  padding: 40px 60px;
+  padding: 38px 54px;
   color: #fff;
-  background:
-    radial-gradient(circle at 75% 15%, rgba(45, 212, 191, 0.24), transparent 30%),
-    radial-gradient(circle at 5% 85%, rgba(59, 130, 246, 0.18), transparent 35%),
-    linear-gradient(135deg, #081726 0%, #0d2b43 56%, #0a4d4b 100%);
+  background: linear-gradient(135deg, #18323b 0%, #294750 58%, #0d6e64 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -173,7 +170,7 @@ function mobileLogin() {
   position: absolute;
   width: 540px;
   height: 540px;
-  border: 80px solid rgba(45, 212, 191, 0.08);
+  border: 64px solid rgba(207, 232, 227, 0.07);
   border-radius: 50%;
   right: -260px;
   top: -250px;
@@ -183,10 +180,10 @@ function mobileLogin() {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 46px 46px;
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55), transparent 75%);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.42), transparent 75%);
 }
 
 .brand-top,
@@ -205,14 +202,14 @@ function mobileLogin() {
 .mark {
   width: 44px;
   height: 44px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #23d3be, #0b8b81);
+  border-radius: 11px;
+  background: var(--teal);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 23px;
   font-weight: 800;
-  box-shadow: 0 12px 24px rgba(15, 185, 166, 0.3);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.14);
 }
 
 .name {
@@ -239,14 +236,14 @@ function mobileLogin() {
   gap: 9px;
   font-size: 11px;
   letter-spacing: 1.3px;
-  color: #8ef0e3;
-  font-weight: 700;
+  color: #b7e2dc;
+  font-weight: 600;
 }
 
 .eyebrow span {
   width: 22px;
   height: 1px;
-  background: #2dd4bf;
+  background: #84bdb4;
 }
 
 h1 {
@@ -259,8 +256,7 @@ h1 {
 
 h1 em {
   font-style: normal;
-  color: #61e7d7;
-  text-shadow: 0 0 28px rgba(45, 212, 191, 0.25);
+  color: #b7e2dc;
 }
 
 .brand-copy > p {
@@ -282,20 +278,20 @@ h1 em {
   display: flex;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid rgba(153, 211, 231, 0.14);
-  background: rgba(255, 255, 255, 0.035);
-  border-radius: 12px;
+  border: 1px solid rgba(227, 242, 240, 0.14);
+  background: rgba(255, 255, 255, 0.045);
+  border-radius: 9px;
   backdrop-filter: blur(6px);
 }
 
 .feature-icon {
   font-size: 10px;
   font-weight: 800;
-  color: #6ce8da;
-  border: 1px solid rgba(108, 232, 218, 0.3);
+  color: #b7e2dc;
+  border: 1px solid rgba(183, 226, 220, 0.32);
   width: 28px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -326,7 +322,7 @@ h1 em {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 38px;
+  padding: 34px;
   position: relative;
 }
 
@@ -335,7 +331,7 @@ h1 em {
   position: absolute;
   width: 300px;
   height: 300px;
-  background: radial-gradient(circle, rgba(15, 185, 166, 0.12), transparent 68%);
+  background: radial-gradient(circle, rgba(22, 135, 121, 0.07), transparent 68%);
   top: 6%;
   right: 8%;
 }
@@ -405,11 +401,11 @@ h1 em {
 
 .login-btn {
   width: 100%;
-  height: 46px;
+  height: 48px;
   margin-top: 6px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  box-shadow: 0 10px 22px rgba(15, 185, 166, 0.22);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  box-shadow: 0 3px 10px rgba(22, 135, 121, 0.14);
 }
 
 .divider {
@@ -431,7 +427,7 @@ h1 em {
 .divider span {
   position: relative;
   padding: 0 12px;
-  background: #f4f8fc;
+  background: var(--bg);
   color: var(--muted-2);
   font-size: 11px;
 }
@@ -449,16 +445,15 @@ h1 em {
   text-align: left;
   background: #fff;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 9px;
   padding: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.16s ease, background 0.16s ease;
 }
 
 .role-card:hover {
-  border-color: rgba(15, 185, 166, 0.55);
-  box-shadow: 0 8px 18px rgba(15, 185, 166, 0.1);
-  transform: translateY(-1px);
+  border-color: #b9d6d1;
+  background: #f9fbfb;
 }
 
 .role-avatar {
@@ -497,8 +492,8 @@ h1 em {
 .mobile-entry {
   width: 100%;
   margin-top: 14px;
-  border: 1px dashed rgba(15, 185, 166, 0.45);
-  background: rgba(230, 250, 247, 0.55);
+  border: 1px dashed #abcfc9;
+  background: #f6faf9;
   color: var(--teal-dark);
   border-radius: 12px;
   padding: 12px 14px;
@@ -517,9 +512,9 @@ h1 em {
 .android-entry {
   margin-top: 8px;
   border-style: solid;
-  border-color: rgba(59, 130, 246, 0.28);
-  background: rgba(239, 246, 255, 0.62);
-  color: #2f6fb5;
+  border-color: #c8d8e3;
+  background: #f5f8fa;
+  color: #3b73a6;
 }
 
 .login-tip {

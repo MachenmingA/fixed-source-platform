@@ -1,34 +1,47 @@
 <template>
-  <div class="app-shell" :class="{ 'screen-shell': route.path === '/dashboard' }">
+  <div class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed, 'map-home': route.path === '/dashboard' }">
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark">净</div>
-        <div>
+        <div class="brand-copy">
           <div class="brand-name">净源智研</div>
           <div class="brand-sub">FIXED SOURCE INTELLIGENCE</div>
         </div>
+        <button
+          class="sidebar-toggle"
+          type="button"
+          :aria-label="sidebarCollapsed ? '展开导航' : '收起导航'"
+          :title="sidebarCollapsed ? '展开导航' : '收起导航'"
+          @click="sidebarCollapsed = !sidebarCollapsed"
+        >
+          <el-icon><component :is="sidebarCollapsed ? ArrowRight : ArrowLeft" /></el-icon>
+        </button>
       </div>
 
-      <div class="nav-caption">监管工作台</div>
-      <nav class="nav-list">
-        <router-link
-          v-for="item in menus"
-          :key="item.path"
-          :to="item.path"
-          class="nav-item"
-          :class="{ active: route.path === item.path || (item.path !== '/dashboard' && route.path.startsWith(item.path)) }"
-        >
-          <el-icon><component :is="item.icon" /></el-icon>
-          <span>{{ item.label }}</span>
-          <span v-if="item.badge" class="nav-badge">{{ item.badge }}</span>
-        </router-link>
-      </nav>
+      <div class="nav-groups">
+        <section v-for="group in menuGroups" :key="group.label" class="nav-group">
+          <div class="nav-caption">{{ group.label }}</div>
+          <nav class="nav-list">
+            <router-link
+              v-for="item in group.items"
+              :key="item.path"
+              :to="item.path"
+              class="nav-item"
+              :title="sidebarCollapsed ? item.label : undefined"
+              :class="{ active: route.path === item.path || (item.path !== '/dashboard' && route.path.startsWith(item.path)) }"
+            >
+              <el-icon><component :is="item.icon" /></el-icon>
+              <span>{{ item.label }}</span>
+              <span v-if="item.badge" class="nav-badge">{{ item.badge }}</span>
+            </router-link>
+          </nav>
+        </section>
+      </div>
 
       <div class="sidebar-note">
         <div class="note-title"><span class="pulse"></span> DEMO ENV</div>
         <div class="note-text">模拟数据 · 独立原型<br />不接入真实企业生产数据</div>
-        <div class="note-line"></div>
-        <div class="note-small">每日 02:00 自动采集</div>
+        <div class="note-foot">演示环境</div>
       </div>
     </aside>
 
@@ -71,7 +84,7 @@
         </div>
       </header>
 
-      <main class="content">
+      <main class="content" :class="{ 'screen-content': route.path === '/dashboard' }">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />
@@ -83,30 +96,16 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, CircleCheck, Connection, DataAnalysis, DataLine, Document, Download, Iphone, List, MapLocation, OfficeBuilding, Setting, Share, SwitchButton, TrendCharts, Warning } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowLeft, ArrowRight, Download, Iphone, SwitchButton } from '@element-plus/icons-vue'
 import { auth, clearAuth } from '../store'
+import { menuGroups } from '../utils/menus'
 
 const route = useRoute()
 const router = useRouter()
+const sidebarCollapsed = ref(false)
 
-const menus = [
-  { path: '/dashboard', label: '监管大屏', icon: DataLine },
-  { path: '/cockpit', label: '区域态势', icon: MapLocation },
-  { path: '/enterprises', label: '企业画像', icon: OfficeBuilding },
-  { path: '/events', label: '事件工作台', icon: Warning },
-  { path: '/tasks', label: '核查任务', icon: List },
-  { path: '/collect', label: '采集批次', icon: Download },
-  { path: '/monitoring', label: '监测数据', icon: TrendCharts },
-  { path: '/data-quality', label: '数据质量', icon: CircleCheck },
-  { path: '/rules', label: '规则配置', icon: Setting },
-  { path: '/backtest', label: '规则回测', icon: TrendCharts },
-  { path: '/test-data', label: '测试数据', icon: DataAnalysis },
-  { path: '/integration', label: '集成对账', icon: Connection },
-  { path: '/data-hub', label: '数据共享', icon: Share },
-  { path: '/reports', label: '核查报告', icon: Document }
-]
 
 const titles = {
   '/dashboard': '监管大屏',
@@ -159,69 +158,109 @@ function onCommand(command) {
 }
 
 .sidebar {
-  width: 238px;
-  min-width: 238px;
+  width: 232px;
+  min-width: 232px;
   min-height: 100vh;
-  padding: 26px 18px 22px;
-  color: #eaf4ff;
-  background:
-    radial-gradient(circle at 0% 0%, rgba(15, 185, 166, 0.16), transparent 32%),
-    linear-gradient(180deg, #0b1b2e 0%, #0c2238 100%);
+  padding: 20px 12px 16px;
+  color: var(--ink-2);
+  background: #fff;
+  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   position: sticky;
   top: 0;
   height: 100vh;
+  transition: width 0.2s ease, min-width 0.2s ease, padding 0.2s ease;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 0 6px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 5px;
+  margin-bottom: 18px;
+}
+
+.brand-copy {
+  min-width: 0;
+  flex: 1;
 }
 
 .brand-mark {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #19c7b3, #0b8b81);
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  background: var(--teal);
   color: #fff;
-  font-size: 20px;
-  font-weight: 800;
+  font-size: 19px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 18px rgba(15, 185, 166, 0.28);
+  box-shadow: 0 2px 8px rgba(22, 135, 121, 0.18);
 }
 
 .brand-name {
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 1px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
 }
 
 .brand-sub {
   margin-top: 3px;
   font-size: 8px;
-  letter-spacing: 1.1px;
-  color: rgba(207, 228, 246, 0.5);
+  letter-spacing: 0.7px;
+  color: var(--muted-2);
+}
+
+.sidebar-toggle {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sidebar-toggle:hover {
+  border-color: var(--line);
+  background: #f4f7f7;
+  color: var(--teal-dark);
+}
+
+.nav-groups {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  min-height: 0;
+}
+.nav-groups::-webkit-scrollbar { width: 0; }
+
+.nav-group {
+  min-width: 0;
 }
 
 .nav-caption {
-  margin: 26px 10px 8px;
+  margin: 7px 10px 5px;
+  color: var(--muted-2);
   font-size: 10px;
-  letter-spacing: 1.6px;
-  color: rgba(184, 207, 230, 0.45);
-  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.2px;
 }
 
 .nav-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  overflow-y: auto;
-  min-height: 0;
+  gap: 2px;
 }
 
 .nav-list::-webkit-scrollbar { width: 0; }
@@ -229,44 +268,57 @@ function onCommand(command) {
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 9px 12px;
-  border-radius: 11px;
-  color: rgba(220, 235, 250, 0.72);
-  font-size: 13px;
-  transition: all 0.2s ease;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #52676f;
+  font-size: 12px;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
   position: relative;
 }
 
 .nav-item .el-icon {
-  font-size: 17px;
+  color: #788b91;
+  font-size: 16px;
 }
 
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.055);
-  color: #fff;
+  background: #f4f7f7;
+  color: var(--ink);
+}
+
+.nav-item:hover .el-icon {
+  color: var(--teal-dark);
 }
 
 .nav-item.active {
-  color: #eafffc;
-  background: linear-gradient(90deg, rgba(15, 185, 166, 0.22), rgba(15, 185, 166, 0.08));
-  box-shadow: inset 3px 0 0 #1dd3bf;
+  color: var(--teal-dark);
+  background: var(--teal-soft);
+  border-color: #d7eae7;
+  font-weight: 600;
+}
+
+.nav-item.active .el-icon {
+  color: var(--teal-dark);
 }
 
 .nav-badge {
   margin-left: auto;
   font-size: 10px;
-  background: rgba(255, 255, 255, 0.12);
+  color: var(--teal-dark);
+  background: #d7eae7;
   border-radius: 999px;
-  padding: 1px 7px;
+  padding: 2px 7px;
 }
 
 .sidebar-note {
   margin-top: auto;
-  border: 1px solid rgba(150, 200, 225, 0.14);
-  background: rgba(255, 255, 255, 0.035);
-  border-radius: 14px;
-  padding: 14px;
+  border: 1px solid var(--line);
+  background: #f8fafa;
+  border-radius: 9px;
+  padding: 12px;
 }
 
 .note-title {
@@ -275,34 +327,31 @@ function onCommand(command) {
   gap: 7px;
   font-size: 10px;
   letter-spacing: 1.2px;
-  color: #8ef0e3;
-  font-weight: 700;
+  color: var(--teal-dark);
+  font-weight: 600;
 }
 
 .pulse {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #1dd3bf;
-  box-shadow: 0 0 0 4px rgba(29, 211, 191, 0.16);
+  background: #32916e;
+  box-shadow: 0 0 0 3px #e1efe8;
 }
 
 .note-text {
   margin-top: 9px;
   font-size: 11px;
   line-height: 1.7;
-  color: rgba(211, 231, 249, 0.6);
+  color: var(--muted);
 }
 
-.note-line {
-  height: 1px;
-  margin: 11px 0;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.note-small {
+.note-foot {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--muted-2);
   font-size: 10px;
-  color: rgba(211, 231, 249, 0.42);
 }
 
 .workspace {
@@ -311,15 +360,14 @@ function onCommand(command) {
 }
 
 .topbar {
-  height: 78px;
-  padding: 0 28px;
+  min-height: 68px;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.92), rgba(248, 252, 253, 0.84));
-  border-bottom: 1px solid rgba(222, 235, 241, 0.9);
-  backdrop-filter: blur(14px);
+  background: rgba(255, 255, 255, 0.97);
+  border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -332,15 +380,15 @@ function onCommand(command) {
   right: 0;
   bottom: -1px;
   height: 1px;
-  background: linear-gradient(90deg, rgba(15, 185, 166, 0.32), transparent 34%, transparent 72%, rgba(59, 130, 246, 0.12));
+  background: var(--line-soft);
 }
 
 .crumb {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 650;
   color: var(--ink);
 }
 
@@ -349,7 +397,7 @@ function onCommand(command) {
   width: 4px;
   height: 15px;
   border-radius: 3px;
-  background: linear-gradient(180deg, #1ad0bd, #2b7fc7);
+  background: var(--teal);
 }
 
 .top-sub {
@@ -371,16 +419,16 @@ function onCommand(command) {
 }
 
 .icon-btn {
-  border: 1px solid #dfeaf0;
-  color: #3a5a70;
-  background: #fbfdfe;
-  box-shadow: 0 3px 10px rgba(17, 52, 73, 0.04);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: #fff;
+  box-shadow: none;
 }
 
 .icon-btn:hover {
-  border-color: #b7ddd8;
+  border-color: #b5d5d1;
   color: var(--teal-dark);
-  background: #f5fcfa;
+  background: #f4f8f7;
 }
 
 .user-chip {
@@ -389,21 +437,21 @@ function onCommand(command) {
   gap: 9px;
   padding: 5px 9px 5px 5px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .user-chip:hover {
-  background: #f2f8fc;
-  border-color: #dfeaf0;
+  background: #f4f7f7;
+  border-color: var(--line);
 }
 
 .avatar {
   width: 33px;
   height: 33px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #0f2137, #1c5a6d);
+  background: var(--navy);
   color: #fff;
   display: flex;
   align-items: center;
@@ -434,40 +482,63 @@ function onCommand(command) {
 }
 
 .content {
-  padding: 24px 28px 40px;
+  padding: 22px 24px 36px;
   max-width: 1720px;
   margin: 0 auto;
   width: 100%;
 }
+.content.screen-content { padding: 0; max-width: none; }
 
-.screen-shell {
-  background: #04121b;
+.app-shell.map-home { height: 100vh; overflow: hidden; }
+.app-shell.map-home .sidebar,
+.app-shell.map-home .topbar { display: none; }
+.app-shell.map-home .workspace { height: 100vh; overflow: hidden; }
+.app-shell.map-home .content { height: 100vh; padding: 0; max-width: none; overflow: hidden; }
+
+
+.sidebar-collapsed .sidebar {
+  width: 68px;
+  min-width: 68px;
+  padding: 18px 8px 12px;
 }
 
-.screen-shell .topbar {
-  background: rgba(4, 18, 27, 0.9);
-  border-bottom-color: rgba(56, 119, 129, 0.24);
-}
-
-.screen-shell .crumb { color: #e7fbfa; }
-.screen-shell .top-sub { color: #6b8b90; }
-.screen-shell .today { color: #79999e; }
-.screen-shell .icon-btn {
-  background: #0c2630;
-  border-color: #1c444e;
-  color: #bcdadc;
-}
-.screen-shell .user-chip:hover { background: rgba(47, 227, 200, 0.06); }
-.screen-shell .user-meta b { color: #e3f7f6; }
-.screen-shell .user-meta span,
-.screen-shell .arrow { color: #77979c; }
-.screen-shell .content {
+.sidebar-collapsed .brand {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
   padding: 0;
-  max-width: none;
-  background: #04121b;
 }
-.screen-shell .sidebar {
-  border-right: 1px solid rgba(56, 119, 129, 0.18);
+
+.sidebar-collapsed .brand-copy,
+.sidebar-collapsed .nav-caption,
+.sidebar-collapsed .nav-item span,
+.sidebar-collapsed .sidebar-note {
+  display: none;
+}
+
+.sidebar-collapsed .sidebar-toggle {
+  width: 36px;
+  height: 30px;
+}
+
+.sidebar-collapsed .nav-groups {
+  gap: 6px;
+}
+
+.sidebar-collapsed .nav-list {
+  gap: 4px;
+}
+
+.sidebar-collapsed .nav-item {
+  width: 48px;
+  min-height: 44px;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 8px;
+}
+
+.sidebar-collapsed .nav-item .el-icon {
+  font-size: 18px;
 }
 
 .fade-enter-active,
@@ -480,11 +551,24 @@ function onCommand(command) {
   opacity: 0;
 }
 
+@media (max-height: 820px) {
+  .sidebar-note { display: none; }
+  .nav-groups {
+    scrollbar-width: thin;
+    scrollbar-color: #d7e3df transparent;
+  }
+  .nav-groups::-webkit-scrollbar { width: 4px; }
+  .nav-groups::-webkit-scrollbar-thumb { background: #d7e3df; border-radius: 2px; }
+  .nav-groups::-webkit-scrollbar-track { background: transparent; }
+  .nav-item { min-height: 36px; }
+  .nav-caption { margin: 5px 10px 4px; }
+}
+
 @media (max-width: 1100px) {
-  .sidebar { width: 210px; min-width: 210px; }
+  .sidebar { width: 212px; min-width: 212px; }
   .today { display: none; }
-  .content { padding: 22px 20px 32px; }
-  .topbar { padding: 0 20px; }
+  .content { padding: 20px 18px 30px; }
+  .topbar { padding: 0 18px; }
 }
 
 @media (max-width: 820px) {

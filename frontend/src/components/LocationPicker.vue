@@ -40,7 +40,7 @@ function regionAreas() {
       name,
       itemStyle: {
         areaColor: active ? '#c8f5ee' : '#eef4f5',
-        borderColor: active ? '#0fb9a6' : '#d4e2e5',
+        borderColor: active ? '#168779' : '#d4e2e5',
         borderWidth: active ? 1.4 : 0.8
       },
       label: { color: active ? '#0a7a71' : '#9db1b6' }
@@ -68,7 +68,7 @@ function buildOption() {
       itemStyle: { areaColor: '#eef4f5', borderColor: '#d4e2e5' },
       emphasis: {
         label: { show: false },
-        itemStyle: { areaColor: '#d9f4ef', borderColor: '#0fb9a6' }
+        itemStyle: { areaColor: '#d9f0ec', borderColor: '#168779' }
       },
       regions: regionAreas()
     },
@@ -81,7 +81,7 @@ function buildOption() {
         symbolSize: 11,
         data: [{ value: point }],
         itemStyle: {
-          color: '#0fb9a6',
+          color: '#168779',
           borderColor: '#ffffff',
           borderWidth: 2,
           shadowBlur: 16,

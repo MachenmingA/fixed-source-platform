@@ -1,5 +1,5 @@
 <template>
-  <div class="risk-map-wrap">
+  <div class="risk-map-wrap" :class="{ 'is-light': variant === 'light' }">
     <div ref="el" class="risk-map"></div>
     <div class="marker-layer">
       <button
@@ -82,6 +82,11 @@ function buildOption() {
       : props.layer === 'density'
         ? ['#0b2731', '#114c58', '#0f9e96', '#5eead4']
         : ['#0b2731', '#4c3a1b', '#d99a2b', '#ef4444']
+  const tooltipText = light ? '#50656d' : '#9fc4c7'
+  const tooltipStrong = light ? '#18323b' : '#e9fffd'
+  const tooltipMuted = light ? '#7a8b91' : '#7fa1a6'
+  const tooltipWarning = light ? '#a96c12' : '#fbbf24'
+  const tooltipDanger = light ? '#bb4943' : '#f87171'
 
   const mapData = (BEIJING_GEO.features || []).map((feature) => {
     const name = feature.properties?.name
@@ -113,21 +118,23 @@ function buildOption() {
     tooltip: {
       trigger: 'item',
       confine: true,
-      backgroundColor: 'rgba(6, 23, 31, 0.96)',
-      borderColor: 'rgba(64, 160, 165, 0.55)',
+      backgroundColor: light ? '#ffffff' : 'rgba(6, 23, 31, 0.96)',
+      borderColor: light ? '#d9e4e5' : 'rgba(64, 160, 165, 0.55)',
       borderWidth: 1,
       padding: [10, 12],
-      textStyle: { color: '#dcf7f4', fontSize: 11, fontFamily: 'Microsoft YaHei' },
-      extraCssText: 'border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.34);',
+      textStyle: { color: light ? '#18323b' : '#dcf7f4', fontSize: 11, fontFamily: 'Microsoft YaHei' },
+      extraCssText: light
+        ? 'border-radius:8px;box-shadow:0 8px 24px rgba(24,50,59,.12);'
+        : 'border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.34);',
       formatter: (params) => {
         const stat = params.data?.stat
         if (!stat) {
-          return `<b>${params.name}</b><br/><span style="color:#7fa1a6">暂无监管企业</span>`
+          return `<b>${params.name}</b><br/><span style="color:${tooltipMuted}">暂无监管企业</span>`
         }
         return `<div style="font-size:12px;font-weight:700;margin-bottom:5px">${params.name}</div>
-          <div style="color:#9fc4c7;line-height:1.9">
-            在管企业 <b style="color:#e9fffd">${stat.count ?? 0}</b> 家 · 高风险 <b style="color:#fbbf24">${stat.highRisk ?? 0}</b> 家<br/>
-            未闭环事件 <b style="color:#f87171">${stat.eventCount ?? 0}</b> 件 · 风险均分 <b>${stat.avgRisk ?? 0}</b>
+          <div style="color:${tooltipText};line-height:1.9">
+            在管企业 <b style="color:${tooltipStrong}">${stat.count ?? 0}</b> 家 · 高风险 <b style="color:${tooltipWarning}">${stat.highRisk ?? 0}</b> 家<br/>
+            未闭环事件 <b style="color:${tooltipDanger}">${stat.eventCount ?? 0}</b> 件 · 风险均分 <b>${stat.avgRisk ?? 0}</b>
           </div>`
       }
     },
@@ -146,7 +153,7 @@ function buildOption() {
         label: {
           show: true,
           fontSize: 8,
-          color: 'rgba(190, 226, 228, 0.72)',
+          color: light ? 'rgba(73, 103, 111, 0.82)' : 'rgba(190, 226, 228, 0.72)',
           formatter: (params) => String(params.name || '').replace('区', '')
         },
         labelLayout: { hideOverlap: true },
@@ -266,7 +273,7 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => [props.enterprises, props.regions, props.layer, props.selectedRegion, props.selectedEnterpriseId],
+    () => [props.enterprises, props.regions, props.layer, props.selectedRegion, props.selectedEnterpriseId, props.variant],
   render,
   { deep: true }
 )
@@ -360,6 +367,17 @@ watch(
 .enterprise-marker.selected .marker-label {
   color: #ffffff;
   border-color: rgba(255, 255, 255, 0.3);
+}
+.risk-map-wrap.is-light .marker-label {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(91, 124, 132, 0.25);
+  color: #304a53;
+  text-shadow: none;
+  box-shadow: 0 1px 4px rgba(24, 50, 59, 0.08);
+}
+.risk-map-wrap.is-light .enterprise-marker.selected .marker-label {
+  border-color: #168779;
+  color: #0d6e64;
 }
 @keyframes marker-pulse {
   0% { opacity: 0.65; transform: translate(-50%, -50%) scale(0.5); }

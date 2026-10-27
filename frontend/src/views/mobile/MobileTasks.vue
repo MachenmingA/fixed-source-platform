@@ -118,13 +118,13 @@ onMounted(load)
 
 <style scoped>
 .mobile-top-row { display: flex; align-items: center; justify-content: space-between; }
-.mobile-brand { font-size: 11px; letter-spacing: 1px; color: #8ef0e3; font-weight: 700; }
-.mobile-hello { margin-top: 8px; font-size: 21px; font-weight: 800; letter-spacing: -0.4px; }
-.mobile-avatar { width: 42px; height: 42px; border-radius: 13px; background: rgba(255,255,255,0.13); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; border: 1px solid rgba(255,255,255,0.12); }
-.mobile-stats { display: flex; gap: 26px; margin-top: 20px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.09); }
+.mobile-brand { font-size: 11px; letter-spacing: 0.4px; color: var(--teal-dark); font-weight: 600; }
+.mobile-hello { margin-top: 7px; color: var(--ink); font-size: 19px; font-weight: 650; letter-spacing: -0.2px; }
+.mobile-avatar { width: 40px; height: 40px; border-radius: 10px; background: var(--teal-soft); color: var(--teal-dark); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; border: 1px solid #d6e8e5; }
+.mobile-stats { display: flex; gap: 24px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 .mobile-stats div { display: flex; flex-direction: column; gap: 3px; }
-.mobile-stats b { font-size: 22px; line-height: 1; }
-.mobile-stats span { font-size: 9px; color: rgba(222,238,250,0.55); }
+.mobile-stats b { color: var(--ink); font-size: 20px; line-height: 1; }
+.mobile-stats span { font-size: 10px; color: var(--muted); }
 .mobile-section-head { display: flex; justify-content: space-between; align-items: center; margin: 2px 2px 12px; }
 .mobile-section-head h3 { margin: 0; font-size: 15px; }
 .mobile-loading { text-align: center; color: var(--muted); font-size: 12px; padding: 36px 0; }
@@ -141,11 +141,11 @@ onMounted(load)
 .mobile-note { display: flex; gap: 7px; align-items: flex-start; padding: 12px 13px; border-radius: 12px; background: #edf9f6; color: #4c7b74; font-size: 10px; line-height: 1.7; margin-top: 6px; }
 .mobile-note .el-icon { margin-top: 2px; }
 .mobile-guide {
-  margin-top: 14px;
-  padding: 14px;
+  margin-top: 12px;
+  padding: 13px;
   border: 1px solid var(--line);
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.82);
+  border-radius: 11px;
+  background: #fff;
 }
 .guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .guide-head b { font-size: 12px; color: var(--ink); }

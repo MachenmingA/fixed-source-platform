@@ -170,23 +170,23 @@ onMounted(load)
 </script>
 
 <style scoped>
-.metric-card b.green, .green { color: #16a34a; }
-.metric-card b.red, .red { color: #dc2626; }
-.metric-card b.amber, .amber { color: #d97706; }
+.metric-card b.green, .green { color: var(--success); }
+.metric-card b.red, .red { color: var(--red); }
+.metric-card b.amber, .amber { color: var(--amber); }
 .scenarios { display: flex; gap: 10px; flex-wrap: wrap; }
 .scenario { display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); background: #f9fcfe; border-radius: 11px; padding: 9px 12px; min-width: 160px; }
-.scenario-icon { width: 30px; height: 30px; border-radius: 9px; background: #eef6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
-.scenario-icon.exceed { background: #fff0f0; color: #dc2626; }
-.scenario-icon.missing { background: #fff7e8; color: #d97706; }
+.scenario-icon { width: 30px; height: 30px; border-radius: 8px; background: #eaf1f7; color: var(--blue); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+.scenario-icon.exceed { background: #f9e9e7; color: var(--red); }
+.scenario-icon.missing { background: #faf1df; color: var(--amber); }
 .scenario-icon.constant { background: #f3f0ff; color: #7c3aed; }
-.scenario-icon.jump { background: #eef6ff; color: #2563eb; }
-.scenario-icon.status { background: #f0fdf4; color: #16a34a; }
+.scenario-icon.jump { background: #eaf1f7; color: var(--blue); }
+.scenario-icon.status { background: #e8f3f1; color: var(--success); }
 .scenario b { display: block; font-size: 11px; color: var(--ink); }
 .scenario span { display: block; margin-top: 3px; font-size: 9px; color: var(--muted); }
 .strong { font-size: 11px; font-weight: 700; color: var(--ink); }
 .sub { margin-top: 3px; font-size: 9px; color: var(--muted); line-height: 1.5; }
-.hit-count { display: inline-flex; min-width: 24px; height: 22px; border-radius: 7px; align-items: center; justify-content: center; background: #fff0f0; color: #dc2626; font-size: 11px; font-weight: 700; }
-.hit-count.hit { background: #ecfdf5; color: #16a34a; }
+.hit-count { display: inline-flex; min-width: 24px; height: 22px; border-radius: 6px; align-items: center; justify-content: center; background: #f9e9e7; color: var(--red); font-size: 11px; font-weight: 650; }
+.hit-count.hit { background: #e8f3f1; color: var(--success); }
 .tip-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; }
 .tip-grid div { padding: 12px; background: #f9fcfe; border: 1px solid #eef5fa; border-radius: 11px; }
 .tip-grid b { display: block; font-size: 11px; color: var(--ink); margin-bottom: 5px; }

@@ -711,10 +711,10 @@ onMounted(async () => {
 
 <style scoped>
 .profile-page {
-  --ink: #17384e;
-  --ink-2: #3c5a6e;
-  --muted: #8298a5;
-  --line: #e3ecf1;
+  --ink: #18323b;
+  --ink-2: #304a53;
+  --muted: #52666e;
+  --line: #dfe8e8;
   --card: #ffffff;
   padding-bottom: 10px;
 }
@@ -723,12 +723,11 @@ onMounted(async () => {
 .profile-hero {
   position: relative;
   overflow: hidden;
-  border-radius: 20px;
-  color: #eefcff;
-  background:
-    radial-gradient(circle at 82% 18%, rgba(48, 182, 187, 0.22), transparent 34%),
-    linear-gradient(118deg, #071f37 0%, #0d3c5c 52%, #0e5f60 100%);
-  box-shadow: 0 16px 38px rgba(11, 47, 86, 0.16);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fff;
+  box-shadow: var(--shadow);
 }
 .hero-grid {
   position: absolute;
@@ -738,6 +737,7 @@ onMounted(async () => {
     linear-gradient(90deg, rgba(116, 214, 211, 0.06) 1px, transparent 1px);
   background-size: 38px 38px;
   mask-image: linear-gradient(90deg, #000, transparent 82%);
+  opacity: 0.18;
   pointer-events: none;
 }
 .hero-glow {
@@ -747,10 +747,12 @@ onMounted(async () => {
   width: 300px;
   height: 300px;
   border-radius: 50%;
-  border: 1px solid rgba(151, 232, 226, 0.14);
-  box-shadow: 0 0 0 38px rgba(151, 232, 226, 0.035), 0 0 0 76px rgba(151, 232, 226, 0.02);
+  border: 1px solid rgba(22, 135, 121, 0.1);
+  box-shadow: 0 0 0 34px rgba(22, 135, 121, 0.025), 0 0 0 68px rgba(22, 135, 121, 0.018);
   pointer-events: none;
 }
+.hero-grid,
+.hero-glow { display: none; }
 .hero-top {
   position: relative;
   z-index: 1;
@@ -764,16 +766,16 @@ onMounted(async () => {
   height: 36px;
   margin-top: 3px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  color: #d8f4f3;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-2);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
 }
-.hero-back:hover { background: rgba(255, 255, 255, 0.16); }
+.hero-back:hover { background: #f4f8f7; border-color: #c8dad8; }
 .hero-identity {
   flex: 1;
   min-width: 0;
@@ -788,10 +790,10 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #06262b;
+  color: #fff;
   font-size: 26px;
   font-weight: 800;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  box-shadow: none;
   flex-shrink: 0;
 }
 .hero-copy { min-width: 0; }
@@ -799,7 +801,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #7fd8d0;
+  color: var(--teal-dark);
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 8px;
   letter-spacing: 1.6px;
@@ -807,14 +809,14 @@ onMounted(async () => {
 .hero-kicker span {
   width: 16px;
   height: 1px;
-  background: linear-gradient(90deg, #5fe3d5, transparent);
+  background: linear-gradient(90deg, var(--teal), transparent);
 }
 .hero-copy h1 {
   margin: 7px 0 8px;
   font-size: 26px;
   line-height: 1.25;
   letter-spacing: 0.5px;
-  color: #f4feff;
+  color: var(--ink);
 }
 .hero-tags { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
 .risk-tag {
@@ -826,19 +828,19 @@ onMounted(async () => {
 .ghost-tag {
   padding: 4px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.07);
-  color: #bfe6e7;
+  border: 1px solid var(--line);
+  background: #f7f9f9;
+  color: var(--ink-2);
   font-size: 9px;
 }
-.ghost-tag.warn { color: #f5c96e; border-color: rgba(245, 201, 110, 0.32); }
+.ghost-tag.warn { color: #8b6017; border-color: #ead9b6; background: #fbf7ee; }
 .hero-meta {
   display: flex;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
   margin-top: 10px;
-  color: rgba(215, 240, 243, 0.6);
+  color: var(--muted);
   font-size: 10px;
 }
 .hero-meta span { display: inline-flex; align-items: center; gap: 5px; }
@@ -854,9 +856,9 @@ onMounted(async () => {
   height: 33px;
   padding: 0 11px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ddf5f4;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink-2);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -864,12 +866,12 @@ onMounted(async () => {
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.hero-btn:hover { background: rgba(255, 255, 255, 0.16); }
+.hero-btn:hover { background: #f4f8f7; border-color: #c8dad8; }
 .hero-btn.primary {
-  border-color: rgba(94, 231, 215, 0.5);
-  background: linear-gradient(135deg, #2bc9b8, #168f7d);
-  color: #04292b;
-  font-weight: 700;
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #fff;
+  font-weight: 600;
 }
 .hero-btn .el-icon { font-size: 13px; }
 .hero-btn.spinning .el-icon { animation: hero-spin 0.9s linear infinite; }
@@ -884,14 +886,14 @@ onMounted(async () => {
 }
 .hero-stat {
   padding: 11px 13px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  background: #f7f9f9;
+  border: 1px solid var(--line-soft);
 }
-.hero-stat span { display: block; color: rgba(207, 236, 238, 0.55); font-size: 9px; }
+.hero-stat span { display: block; color: var(--muted); font-size: 9px; }
 .hero-stat b { display: block; margin-top: 3px; font-size: 21px; line-height: 1.1; letter-spacing: -0.4px; }
-.hero-stat b small { margin-left: 2px; font-size: 9px; font-weight: 400; color: rgba(207, 236, 238, 0.5); }
-.hero-stat em { display: block; margin-top: 3px; color: rgba(196, 228, 231, 0.42); font-size: 8px; font-style: normal; }
+.hero-stat b small { margin-left: 2px; font-size: 9px; font-weight: 400; color: var(--muted); }
+.hero-stat em { display: block; margin-top: 3px; color: var(--muted-2); font-size: 8px; font-style: normal; }
 
 /* ===== Body / cards ===== */
 .profile-body { display: flex; flex-direction: column; gap: 15px; margin-top: 15px; }
@@ -902,9 +904,9 @@ onMounted(async () => {
 .p-card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 10px 26px rgba(25, 63, 88, 0.045);
-  padding: 18px 20px;
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+  padding: 17px 18px;
 }
 .p-head {
   display: flex;

@@ -51,7 +51,7 @@
         <el-table-column label="日期" width="110">
           <template #default="{ row }"><span class="mono">{{ row.monitorDate }}</span></template>
         </el-table-column>
-        <el-table-column label="企业与点位" min-width="230">
+        <el-table-column label="企业与点位" min-width="210">
           <template #default="{ row }"><b class="strong">{{ row.enterpriseName }}</b><div class="sub">{{ row.pointName }}</div></template>
         </el-table-column>
         <el-table-column label="污染物" width="110">
@@ -63,8 +63,8 @@
         <el-table-column label="级别" width="90">
           <template #default="{ row }"><el-tag size="small" :type="row.severity === 'ERROR' ? 'danger' : 'warning'">{{ row.severity }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="说明" min-width="300" prop="detail" show-overflow-tooltip />
-        <el-table-column label="批次" width="190">
+        <el-table-column label="说明" min-width="260" prop="detail" show-overflow-tooltip />
+        <el-table-column v-if="showBatch" label="批次" width="190">
           <template #default="{ row }"><span class="mono tiny">{{ row.batchNo }}</span></template>
         </el-table-column>
       </el-table>
@@ -74,12 +74,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { CircleCheck, Download, Refresh } from '@element-plus/icons-vue'
 import api from '../api'
 import EChart from '../components/EChart.vue'
 
 const loading = ref(false)
+const showBatch = ref(window.innerWidth >= 1440)
+
+function syncMoreColumns() {
+  showBatch.value = window.innerWidth >= 1440
+}
 const summary = ref({})
 const issues = ref([])
 const range = ref(defaultRange())
@@ -127,7 +132,13 @@ async function load() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  syncMoreColumns()
+  window.addEventListener('resize', syncMoreColumns)
+})
+
+onBeforeUnmount(() => window.removeEventListener('resize', syncMoreColumns))
 </script>
 
 <style scoped>

@@ -316,7 +316,7 @@ async function save() {
   height: 16px;
   border-radius: 50%;
   background: #d8f3ee;
-  color: #0a9487;
+  color: #0d6e64;
   display: inline-flex;
   align-items: center;
   justify-content: center;

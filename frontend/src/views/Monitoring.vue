@@ -262,8 +262,8 @@ const hourlyOption = computed(() => ({
       symbolSize: 4,
       data: hourlyValues.value,
       connectNulls: false,
-      lineStyle: { width: 2.4, color: '#0fb9a6' },
-      itemStyle: { color: '#0fb9a6', borderColor: '#fff', borderWidth: 1 },
+      lineStyle: { width: 2.2, color: '#168779' },
+      itemStyle: { color: '#168779', borderColor: '#fff', borderWidth: 1 },
       areaStyle: {
         color: {
           type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
@@ -462,7 +462,7 @@ const heatmapOption = computed(() => {
       itemHeight: 100,
       textStyle: { color: '#8a9bab', fontSize: 8 },
       text: [`高 ${fmt(scaleMax)}`, `低 ${fmt(minValue)}`],
-      inRange: { color: ['#f3fbfa', '#b9ece5', '#6bcbbf', '#249d91', '#0c666d'] }
+    inRange: { color: ['#f0f5f4', '#d1e6e1', '#9dcac1', '#4d9f94', '#0d6e64'] }
     },
     series: [{
       name: '小时浓度',
@@ -580,11 +580,11 @@ onMounted(async () => {
 .monitor-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .chart-head-meta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .chart-legend { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 9px; white-space: nowrap; }
-.legend-line { width: 16px; height: 2px; border-radius: 2px; background: #0fb9a6; }
+.legend-line { width: 16px; height: 2px; border-radius: 2px; background: #168779; }
 .legend-dot, .note-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-.legend-dot.red, .note-dot.red { background: #ef4444; }
+.legend-dot.red, .note-dot.red { background: #bb4943; }
 .legend-dot.gray, .note-dot.gray { background: #b7c6d2; }
-.note-dot.teal { background: #0fb9a6; }
+.note-dot.teal { background: #168779; }
 .chart-notes { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #edf3f8; color: var(--muted); font-size: 9px; }
 .chart-notes span { display: inline-flex; align-items: center; gap: 5px; }
 .chart-note-tip { margin-left: auto; color: var(--muted-2); }
