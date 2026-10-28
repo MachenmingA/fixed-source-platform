@@ -47,7 +47,7 @@
       <div v-for="kpi in kpis" :key="kpi.label" class="hub-kpi" :class="`tone-${kpi.tone}`">
         <div class="hub-kpi-icon"><el-icon><component :is="kpi.icon" /></el-icon></div>
         <div class="hub-kpi-copy">
-          <span>{{ kpi.label }}</span>
+          <span>{{ kpi.label }}<HelpTip v-if="kpi.tip" :text="kpi.tip" /></span>
           <strong>{{ fmt(kpi.value) }}<small>{{ kpi.unit }}</small></strong>
           <em>{{ kpi.hint }}</em>
         </div>
@@ -118,7 +118,7 @@
             <button @click="copyText(`${origin}/open-data/v1/datasets/ENTERPRISE_MASTER/latest`)"><el-icon><CopyDocument /></el-icon></button>
           </div>
           <div class="open-key">
-            <div><span>X-Open-Data-Key</span><code>{{ overview.openDataKey || '—' }}</code></div>
+            <div><span>X-Open-Data-Key<HelpTip text="开放拉取接口的鉴权 Key，放在请求头中；推送模式则改用 AppKey + HMAC-SHA256 签名。" /></span><code>{{ overview.openDataKey || '—' }}</code></div>
             <button @click="copyText(overview.openDataKey)">复制</button>
           </div>
           <p class="open-note">订阅方可凭 Key 主动拉取最近数据包；推送模式使用 AppKey + HMAC-SHA256 签名，二者共享同一份数据版本。</p>
@@ -184,7 +184,7 @@
             </div>
           </div>
           <div class="flow-foot">
-            <span><i class="legend-dot push"></i>Push：HMAC-SHA256 验签 + 回执</span>
+            <span><i class="legend-dot push"></i>Push：HMAC-SHA256 验签 + 回执<HelpTip text="用 AppSecret 对请求生成 HMAC-SHA256 签名，接收方验签通过才处理，防止内容被篡改或伪造。" /></span>
             <span><i class="legend-dot pull"></i>Pull：OpenAPI Key 拉取</span>
             <span class="flow-foot-right">{{ overview.dispatchCount || 0 }} 次投递 · 成功率 {{ overview.successRate || 0 }}%</span>
           </div>
@@ -217,6 +217,7 @@
               <template #default="{ row }"><span class="record-count">{{ fmt(row.recordCount) }}</span></template>
             </el-table-column>
             <el-table-column v-if="packageTier !== 'mini'" label="分发" width="100">
+              <template #header>分发<HelpTip text="成功回执数 / 推送总数；接收方返回成功并回执才算送达，失败项可重试。" /></template>
               <template #default="{ row }">
                 <div class="dispatch-summary">
                   <span>{{ row.successCount || 0 }}/{{ row.dispatchCount || 0 }}</span>
@@ -315,7 +316,7 @@
           <div class="hub-card-head">
             <div>
               <span class="hub-kicker">DELIVERY RECEIPTS</span>
-              <h2>最近投递回执</h2>
+              <h2>最近投递回执<HelpTip text="每次推送都写入回执（HTTP 状态、延迟、回执号）；接收方按回执号幂等处理，重复投递不会重复入库。" /></h2>
             </div>
             <span class="head-count">{{ overview.dispatchCount || 0 }} 次</span>
           </div>
@@ -439,7 +440,7 @@
           <div><span>数据体积</span><b>{{ fmtBytes(packageDetail.payloadSize) }}</b></div>
         </div>
         <div class="drawer-hash">
-          <span>SHA-256 数据指纹</span>
+          <span>SHA-256 数据指纹<HelpTip text="对数据包内容计算的 SHA-256 摘要，接收方比对指纹即可发现内容被篡改或传输不完整。" /></span>
           <code>{{ packageDetail.payloadHash }}</code>
         </div>
         <div class="drawer-section-title">
@@ -476,7 +477,8 @@ import {
 } from '@element-plus/icons-vue'
 import api from '../api'
 import EChart from '../components/EChart.vue'
-import { hasRole } from '../store'
+import HelpTip from '../components/HelpTip.vue'
+import { can } from '../store'
 
 const overview = ref({})
 const loading = ref(false)
@@ -497,7 +499,7 @@ function syncPackageTier() {
   packageTier.value = window.innerWidth >= 1800 ? 'full' : window.innerWidth >= 1360 ? 'compact' : 'mini'
 }
 
-const canMaintain = computed(() => hasRole('reviewer', 'admin'))
+const canMaintain = computed(() => can('datahub:manage'))
 const catalogs = computed(() => overview.value.catalogs || [])
 const subscribers = computed(() => overview.value.subscribers || [])
 const packages = computed(() => overview.value.packages || [])
@@ -527,6 +529,7 @@ const kpis = computed(() => [
     value: overview.value.catalogCount || 0,
     unit: '类',
     hint: `企业、点位、标准、监测与公开参考`,
+    tip: '对外共享的数据集分类，每个目录下有独立的数据包版本和订阅关系。',
     icon: Box,
     tone: 'blue'
   },
@@ -535,6 +538,7 @@ const kpis = computed(() => [
     value: overview.value.enabledSubscriberCount || 0,
     unit: '个',
     hint: `登记 ${overview.value.subscriberCount || 0} 个 · 在线 ${overview.value.enabledSubscriberCount || 0} 个`,
+    tip: '已启用推送的接收系统，只有订阅了对应目录才会收到该目录的数据包。',
     icon: Share,
     tone: 'teal'
   },
@@ -543,6 +547,7 @@ const kpis = computed(() => [
     value: overview.value.packageCount || 0,
     unit: '个',
     hint: `累计 ${fmt(overview.value.totalRecords)} 条记录`,
+    tip: '一次发布生成一个带 SHA-256 指纹的数据包，推送与拉取共享同一版本。',
     icon: Document,
     tone: 'navy'
   },
@@ -567,6 +572,7 @@ const kpis = computed(() => [
     value: overview.value.pendingRetry || 0,
     unit: '次',
     hint: overview.value.pendingRetry ? '存在失败回执，可在右侧重试' : '暂无失败投递',
+    tip: '推送失败、接收方未回执的投递次数，可在回执列表或数据包详情中重试。',
     icon: Warning,
     tone: overview.value.pendingRetry ? 'red' : 'slate'
   }

@@ -17,19 +17,29 @@
             <div class="hero-kicker">
               <span></span>
               ENTERPRISE PROFILE · {{ profile.enterprise?.creditCode || '—' }}
+              <HelpTip text="统一社会信用代码，企业唯一标识，与排污许可证、监管台账一一对应。" />
             </div>
             <h1>{{ profile.enterprise?.name || '企业画像' }}</h1>
             <div class="hero-tags">
               <span class="risk-tag" :style="{ color: riskColor, background: riskSoftColor }">
                 {{ riskLevel }} 级 · {{ riskText }}
               </span>
-              <span class="ghost-tag">{{ profile.enterprise?.managementLevel || '—' }}监管</span>
+              <span class="ghost-tag">
+                {{ profile.enterprise?.managementLevel || '—' }}监管
+                <HelpTip text="管理类别分重点、一般两档，决定检查频次与监测要求，重点企业巡查更频繁。" />
+              </span>
               <span class="ghost-tag">{{ productionMeta(profile.enterprise?.productionStatus).label }}</span>
               <span v-if="profile.enterprise?.status === 'INACTIVE'" class="ghost-tag warn">台账停用</span>
             </div>
             <div class="hero-meta">
-              <span><el-icon><OfficeBuilding /></el-icon>{{ profile.enterprise?.industry || '未分类' }}</span>
-              <span><el-icon><Location /></el-icon>{{ profile.enterprise?.region || '—' }} · {{ profile.enterprise?.address || '地址未维护' }}</span>
+              <span>
+                <el-icon><OfficeBuilding /></el-icon>{{ profile.enterprise?.industry || '未分类' }}
+                <HelpTip text="行业分类，用于同行业横向对比、分行业统计和规则阈值配置。" />
+              </span>
+              <span>
+                <el-icon><Location /></el-icon>{{ profile.enterprise?.region || '—' }} · {{ profile.enterprise?.address || '地址未维护' }}
+                <HelpTip text="区域为所属行政区，用于按辖区归集企业与属地监管统计。" />
+              </span>
               <span><el-icon><User /></el-icon>{{ profile.enterprise?.contactName || '未维护' }} · {{ profile.enterprise?.contactPhone || '未维护' }}</span>
             </div>
           </div>
@@ -66,7 +76,10 @@
           <header class="p-head">
             <div>
               <span class="p-kicker">RISK ASSESSMENT</span>
-              <h2>企业风险画像</h2>
+              <h2>
+                企业风险画像
+                <HelpTip text="按事件、线索、整改和信用等要素给企业打分；A 低风险、B 一般、C 较高、D 高风险，分数越高等级越高。" />
+              </h2>
             </div>
             <span class="level-chip" :style="{ color: riskColor, background: riskSoftColor }">
               {{ riskLevel }} 级 · {{ riskText }}
@@ -77,14 +90,17 @@
             <div class="risk-ring" :style="ringStyle">
               <div class="ring-inner">
                 <strong>{{ scoreValue }}</strong>
-                <span>综合风险分</span>
+                <span>
+                  综合风险分
+                  <HelpTip text="0–100 分，综合近 7 天事件严重度、数据完整率和待办任务算出，仅作监管参考，不直接作为执法依据。" />
+                </span>
                 <em :style="{ color: riskColor }">{{ riskLevel }} 级</em>
               </div>
             </div>
             <div class="factor-list">
               <div v-for="factor in factorList" :key="factor.label" class="factor">
                 <div class="factor-head">
-                  <span>{{ factor.label }}</span>
+                  <span>{{ factor.label }}<HelpTip v-if="factor.tip" :text="factor.tip" /></span>
                   <b :style="{ color: factor.color }">{{ factor.display }}</b>
                 </div>
                 <div class="factor-track">
@@ -170,11 +186,17 @@
         <template v-if="(trend.series || []).length">
           <div class="trend-summary">
             <div>
-              <span>当前污染物</span>
+              <span>
+                当前污染物
+                <HelpTip text="排口上在线监测的污染物指标；切换后趋势曲线、执行限值和线索口径都会随之变化。" />
+              </span>
               <b>{{ trend.pollutant?.name || '—' }}</b>
             </div>
             <div>
-              <span>执行限值</span>
+              <span>
+                执行限值
+                <HelpTip text="该污染物在排放标准中的限值，取自右上角的标准依据；小时均值超过即判定超限。" />
+              </span>
               <b>{{ trend.pollutant?.limitValue ?? '—' }}<small>{{ trend.pollutant?.unit }}</small></b>
             </div>
             <div>
@@ -208,7 +230,10 @@
           <header class="p-head">
             <div>
               <span class="p-kicker">ABNORMAL EVENTS</span>
-              <h2>异常事件</h2>
+              <h2>
+                异常事件
+                <HelpTip text="事件由同一企业、排口、污染物的相邻时段多条线索聚合而成，是研判、派单和关闭的对象；左侧 P1–P3 为处置优先级，右侧可信度 0–100 越高越值得优先核实。" />
+              </h2>
             </div>
             <button class="head-link" @click="goEvents">
               查看全部 <el-icon><ArrowRight /></el-icon>
@@ -246,7 +271,10 @@
           <header class="p-head">
             <div>
               <span class="p-kicker">OUTLETS & POINTS</span>
-              <h2>排口与监测点</h2>
+              <h2>
+                排口与监测点
+                <HelpTip text="排口是企业废气、废水的排放口；监测点是排口上的在线监测设备。线索、小时数据和核查任务都挂在这两级之下。" />
+              </h2>
             </div>
             <div class="head-actions">
               <button v-if="canMaintain" class="head-link" @click="openCreatePoint">
@@ -279,7 +307,13 @@
           </div>
 
           <div class="task-block">
-            <div class="block-title">最近核查任务 <small>{{ (profile.tasks || []).length }} 件</small></div>
+            <div class="block-title">
+              <span>
+                最近核查任务
+                <HelpTip text="核查任务由已确认线索生成，下发到移动核查端执行；状态依次为待下发、已下发、执行中、已反馈、已关闭。" />
+              </span>
+              <small>{{ (profile.tasks || []).length }} 件</small>
+            </div>
             <div v-for="task in (profile.tasks || []).slice(0, 4)" :key="task.id" class="task-row">
               <span class="task-no mono">{{ task.taskNo }}</span>
               <span class="task-title">{{ task.title }}</span>
@@ -300,7 +334,10 @@
               <h2>企业档案与监管信息</h2>
             </div>
             <div class="head-actions">
-              <span class="mini-chip">{{ enterpriseStatusMeta(profile.enterprise?.status).label }}</span>
+              <span class="mini-chip">
+                {{ enterpriseStatusMeta(profile.enterprise?.status).label }}
+                <HelpTip text="在管 / 停用 为台账状态：停用后历史线索与事件仍可查询，但不再参与日常监管统计和派单。" />
+              </span>
               <button v-if="canMaintain" class="head-link" @click="openEditEnterprise">
                 <el-icon><EditPen /></el-icon> 维护档案
               </button>
@@ -316,7 +353,7 @@
             >
               <span class="archive-icon"><el-icon><component :is="item.icon" /></el-icon></span>
               <div>
-                <em>{{ item.label }}</em>
+                <em>{{ item.label }}<HelpTip v-if="item.tip" :text="item.tip" /></em>
                 <b :class="{ mono: item.mono }">{{ item.value }}</b>
               </div>
             </div>
@@ -371,7 +408,11 @@
           <el-date-picker v-model="manual.range" type="datetimerange" value-format="YYYY-MM-DD HH:mm"
             range-separator="至" start-placeholder="开始时间" end-placeholder="结束时间" style="width:100%" />
         </el-form-item>
-        <el-form-item label="线索说明">
+        <el-form-item>
+          <template #label>
+            线索说明
+            <HelpTip text="人工线索与规则自动线索进入同一证据池，一起参与同源事件聚合；AI 研判仍只作辅助，需人工确认。" />
+          </template>
           <el-input v-model="manual.description" type="textarea" :rows="3" placeholder="说明人工标记的原因、现场观察或数据疑点" />
         </el-form-item>
       </el-form>
@@ -398,12 +439,13 @@ import {
 import api from '../api'
 import { ElMessage } from 'element-plus'
 import EChart from '../components/EChart.vue'
+import HelpTip from '../components/HelpTip.vue'
 import BeijingRiskMap from '../components/BeijingRiskMap.vue'
 import EnterpriseEditDialog from '../components/EnterpriseEditDialog.vue'
 import PointEditDialog from '../components/PointEditDialog.vue'
 import { statusMeta } from '../utils/labels'
 import { enterpriseStatusMeta, pointStatusMeta, productionMeta } from '../utils/dicts'
-import { hasRole } from '../store'
+import { can } from '../store'
 
 const route = useRoute()
 const router = useRouter()
@@ -419,7 +461,7 @@ const manual = ref({ pointId: '', pollutantCode: '', range: [], description: '' 
 const enterpriseEditVisible = ref(false)
 const pointEditVisible = ref(false)
 const editingPoint = ref(null)
-const canMaintain = computed(() => hasRole('reviewer', 'admin'))
+const canMaintain = computed(() => can('enterprise:edit'))
 
 const RISK_COLORS = { A: '#22c55e', B: '#3b82f6', C: '#f59e0b', D: '#ef4444' }
 const RISK_SOFTS = { A: '#e8f8ef', B: '#e9f1fd', C: '#fff5e4', D: '#fdeceb' }
@@ -477,12 +519,12 @@ const factorList = computed(() => {
   const pending = Number(f.pendingTasks ?? 0)
   const feedback = Number(f.feedbackCount ?? 0)
   return [
-    { label: '高风险事件', display: `${high} 件`, percent: Math.min(100, high * 30 + (high ? 16 : 0)), color: '#e35d5b' },
-    { label: '中风险事件', display: `${medium} 件`, percent: Math.min(100, medium * 18 + (medium ? 12 : 0)), color: '#e8a23d' },
-    { label: '低风险事件', display: `${low} 件`, percent: Math.min(100, low * 10 + (low ? 8 : 0)), color: '#4c86c6' },
-    { label: '数据完整率', display: `${completeness.value}%`, percent: completeness.value, color: '#2aa198' },
-    { label: '待办任务', display: `${pending} 件`, percent: Math.min(100, pending * 25 + (pending ? 15 : 0)), color: '#8e6fca' },
-    { label: '历史反馈', display: `${feedback} 条`, percent: Math.min(100, feedback * 12 + (feedback ? 8 : 0)), color: '#5f9ea0' }
+    { label: '高风险事件', display: `${high} 件`, percent: Math.min(100, high * 30 + (high ? 16 : 0)), color: '#e35d5b', tip: '近 7 天最高严重度为“高”的事件数，每件约计 16 分，是推高风险等级的主因。' },
+    { label: '中风险事件', display: `${medium} 件`, percent: Math.min(100, medium * 18 + (medium ? 12 : 0)), color: '#e8a23d', tip: '近 7 天最高严重度为“中”的事件数，每件约计 8 分，累积多会把企业推到 C 级。' },
+    { label: '低风险事件', display: `${low} 件`, percent: Math.min(100, low * 10 + (low ? 8 : 0)), color: '#4c86c6', tip: '近 7 天低严重度事件数，每件约计 3 分，单件影响小但会叠加。' },
+    { label: '数据完整率', display: `${completeness.value}%`, percent: completeness.value, color: '#2aa198', tip: '近 7 天应采集的小时数据中实际入库的比例；缺口按约 0.35 分/百分点计分，完整率低也会削弱证据可用性。' },
+    { label: '待办任务', display: `${pending} 件`, percent: Math.min(100, pending * 25 + (pending ? 15 : 0)), color: '#8e6fca', tip: '尚未关闭的核查任务数，每件约计 4 分，积压越多说明处置越滞后。' },
+    { label: '历史反馈', display: `${feedback} 条`, percent: Math.min(100, feedback * 12 + (feedback ? 8 : 0)), color: '#5f9ea0', tip: '现场核查反馈的累计条数，反映核查覆盖程度；当前评分口径不直接计入总分，用于解读风险分。' }
   ]
 })
 
@@ -494,7 +536,7 @@ const archiveItems = computed(() => {
     { label: '环保联系人', value: e.contactName || '未维护', icon: User },
     { label: '联系电话', value: e.contactPhone || '未维护', icon: Phone },
     { label: '排污许可证号', value: e.permitNo || '未登记', icon: Document, mono: true },
-    { label: '生产状态', value: productionMeta(e.productionStatus).label, icon: SetUp },
+    { label: '生产状态', value: productionMeta(e.productionStatus).label, icon: SetUp, tip: '正常生产、限产、停产、检修四种状态，用于判断数据波动或缺失是否合理。' },
     { label: '企业坐标', value: coordinateText.value, icon: Coordinate, mono: true },
     { label: '台账更新时间', value: e.updatedAt || '—', icon: Clock },
     { label: '备注', value: e.remark || '暂无备注', icon: Memo, span: true }
@@ -671,7 +713,7 @@ async function submitManual() {
 }
 
 function openEvent(row) {
-  router.push({ path: '/events', query: { id: row.id } })
+  router.push(`/events/${row.id}`)
 }
 
 function goEvents() {

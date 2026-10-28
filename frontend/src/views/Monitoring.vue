@@ -40,7 +40,7 @@
       <div v-for="metric in kpis" :key="metric.label" class="page-kpi" :class="`tone-${metric.tone}`">
         <span class="page-kpi-icon"><el-icon><component :is="metric.icon" /></el-icon></span>
         <div class="page-kpi-copy">
-          <span>{{ metric.label }}</span>
+          <span>{{ metric.label }}<HelpTip v-if="metric.tip" :text="metric.tip" /></span>
           <b>{{ metric.value }}<small v-if="metric.unit && metric.value !== '—'">{{ metric.unit }}</small></b>
           <em>{{ metric.hint }}</em>
         </div>
@@ -50,7 +50,7 @@
     <template v-if="hasData">
       <section class="card card-pad hourly-panel">
         <div class="card-head">
-          <h3 class="card-title"><span class="dot"></span> 最新业务日逐时曲线</h3>
+          <h3 class="card-title"><span class="dot"></span> 最新业务日逐时曲线<HelpTip text="最新业务日 24 个整点的实测浓度走势，红点为超限小时、缺口为缺失小时。用于确认异常发生在哪个时段。" /></h3>
           <div class="chart-head-meta">
             <span class="chart-legend">
               <i class="legend-line"></i> 实测浓度
@@ -72,14 +72,14 @@
       <div class="monitor-split">
         <section class="card card-pad">
           <div class="card-head">
-            <h3 class="card-title"><span class="dot"></span> 近 {{ days }} 日浓度走势</h3>
+            <h3 class="card-title"><span class="dot"></span> 近 {{ days }} 日浓度走势<HelpTip text="柱为每日日均值、折线为每日峰值，红色虚线为执行限值。日均看总体水平，峰值看当天最坏情况。" /></h3>
             <span class="soft-pill">日均 / 峰值</span>
           </div>
           <EChart :option="dailyOption" height="300px" />
         </section>
         <section class="card card-pad">
           <div class="card-head">
-            <h3 class="card-title"><span class="dot"></span> 24 小时时段画像</h3>
+            <h3 class="card-title"><span class="dot"></span> 24 小时时段画像<HelpTip text="把窗口内相同钟点的读数取平均，观察一天中的排放规律（如夜间升高）。样本数少的时段结论不稳。" /></h3>
             <span class="soft-pill">{{ days }} 天平均</span>
           </div>
           <EChart :option="profileOption" height="300px" />
@@ -88,7 +88,7 @@
 
       <section class="card card-pad heatmap-panel">
         <div class="card-head">
-          <h3 class="card-title"><span class="dot"></span> 近 {{ heatDays }} 日 × 24 小时浓度热力</h3>
+          <h3 class="card-title"><span class="dot"></span> 近 {{ heatDays }} 日 × 24 小时浓度热力<HelpTip text="纵轴为业务日期、横轴为小时，颜色越深浓度越高，红框为超限小时；空白格表示该小时无有效数据。" /></h3>
           <span class="soft-pill">红框表示超限小时</span>
         </div>
         <EChart :option="heatmapOption" :height="heatmapHeight" />
@@ -105,21 +105,25 @@
             <template #default="{ row }"><span class="mono">{{ row.date }}</span></template>
           </el-table-column>
           <el-table-column label="有效样本" width="100" align="center">
+            <template #header>有效样本<HelpTip text="该日实际收到并通过校验的小时数据条数，满值 24；缺失的小时会计入完整率缺口。" /></template>
             <template #default="{ row }">{{ row.sampleCount }} / 24</template>
           </el-table-column>
           <el-table-column label="日均浓度" width="110" align="right">
             <template #default="{ row }">{{ fmt(row.avg) }}</template>
           </el-table-column>
           <el-table-column label="峰值" width="110" align="right">
+            <template #header>峰值<HelpTip text="该日单小时最高浓度。只要有一个小时超过执行限值，日峰值就会标红。" /></template>
             <template #default="{ row }"><b :class="{ 'val-danger': row.exceedHours > 0 }">{{ fmt(row.max) }}</b></template>
           </el-table-column>
           <el-table-column label="最小" width="110" align="right">
             <template #default="{ row }">{{ fmt(row.min) }}</template>
           </el-table-column>
           <el-table-column label="超限小时" width="100" align="center">
+            <template #header>超限小时<HelpTip text="该日浓度超过执行限值的小时数；不为 0 时当日状态标记为有超限。" /></template>
             <template #default="{ row }"><span :class="['count-pill', { danger: row.exceedHours > 0 }]">{{ row.exceedHours }}</span></template>
           </el-table-column>
           <el-table-column label="完整率" min-width="170">
+            <template #header>完整率<HelpTip text="有效样本 ÷ 24 小时应到数据。≥95% 绿、80–95% 黄、低于 80% 红，完整率偏低时均值与超限判断都会失真。" /></template>
             <template #default="{ row }">
               <div class="completeness">
                 <el-progress :percentage="row.completeness || 0" :show-text="false" :stroke-width="7" :color="completenessColor(row.completeness)" />
@@ -155,6 +159,7 @@ import { useRoute } from 'vue-router'
 import { CircleCheck, DataAnalysis, Download, Odometer, Refresh, TrendCharts, Warning } from '@element-plus/icons-vue'
 import api from '../api'
 import EChart from '../components/EChart.vue'
+import HelpTip from '../components/HelpTip.vue'
 
 const route = useRoute()
 const loading = ref(false)
@@ -185,6 +190,7 @@ const kpis = computed(() => [
     value: fmt(stats.value.latestAvg),
     unit: unit.value,
     hint: `${analysis.value.latestDate || '—'} · ${pollutant.value?.name || '未选择污染物'}`,
+    tip: '最新业务日各有效小时读数的算术平均，缺测小时不参与计算。反映当天总体排放水平，不替代超标认定。',
     icon: Odometer,
     tone: 'blue'
   },
@@ -193,6 +199,7 @@ const kpis = computed(() => [
     value: fmt(stats.value.max),
     unit: unit.value,
     hint: stats.value.peakDate ? `出现在 ${stats.value.peakDate}` : '—',
+    tip: '所选窗口内单小时浓度的最高值及其出现日期。峰值更容易触发浓度超限规则，日均可能掩盖短暂超标。',
     icon: TrendCharts,
     tone: 'red'
   },
@@ -201,6 +208,7 @@ const kpis = computed(() => [
     value: stats.value.exceedHours ?? 0,
     unit: 'h',
     hint: limit.value > 0 ? `执行限值 ${fmt(limit.value)} ${unit.value}` : '未维护执行限值',
+    tip: '窗口内实测浓度高于执行限值的小时累计数。执行限值来自该污染物的排放标准，是判断是否超标的基准。',
     icon: Warning,
     tone: 'amber'
   },
@@ -209,6 +217,7 @@ const kpis = computed(() => [
     value: stats.value.completeness ?? 0,
     unit: '%',
     hint: `${stats.value.sampleCount || 0} / ${stats.value.expectedSamples || 0} 条有效样本`,
+    tip: '有效小时样本 ÷ 应到样本（每日 24 条）。完整率偏低时，均值、峰值和超限判断都会失真，需先补数再分析。',
     icon: CircleCheck,
     tone: 'green'
   }

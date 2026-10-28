@@ -30,14 +30,14 @@
     </div>
 
     <div class="metric-grid" style="margin-top:18px">
-      <div class="metric-card"><span>真值标签</span><b>{{ summary.labelCount || overall.labels || 0 }}</b><small>条</small></div>
+      <div class="metric-card"><span>真值标签<HelpTip text="人为注入的异常真值（模拟数据），用于验证规则效果，不代表真实企业违法事实。" /></span><b>{{ summary.labelCount || overall.labels || 0 }}</b><small>条</small></div>
       <div class="metric-card"><span>规则命中</span><b>{{ overall.detected || 0 }}</b><small>条</small></div>
       <div class="metric-card"><span>正确命中 TP</span><b class="green">{{ overall.tp || 0 }}</b></div>
-      <div class="metric-card"><span>误报 FP</span><b class="red">{{ overall.fp || 0 }}</b></div>
-      <div class="metric-card"><span>漏报 FN</span><b class="amber">{{ overall.fn || 0 }}</b></div>
-      <div class="metric-card highlight"><span>Precision</span><b>{{ pct(overall.precision) }}</b></div>
-      <div class="metric-card highlight"><span>Recall</span><b>{{ pct(overall.recall) }}</b></div>
-      <div class="metric-card highlight"><span>F1</span><b>{{ pct(overall.f1) }}</b></div>
+      <div class="metric-card"><span>误报 FP<HelpTip text="规则命中了、但不在任何真值标签时段内的结果，计入误报。" /></span><b class="red">{{ overall.fp || 0 }}</b></div>
+      <div class="metric-card"><span>漏报 FN<HelpTip text="存在真值标签、但规则未产生任何线索的时段，计入漏报。" /></span><b class="amber">{{ overall.fn || 0 }}</b></div>
+      <div class="metric-card highlight"><span>Precision<HelpTip text="精确率：规则命中的线索中真正异常的比例，越高误报越少。" /></span><b>{{ pct(overall.precision) }}</b></div>
+      <div class="metric-card highlight"><span>Recall<HelpTip text="召回率：真实异常中被规则成功发现的比例，越高漏报越少。" /></span><b>{{ pct(overall.recall) }}</b></div>
+      <div class="metric-card highlight"><span>F1<HelpTip text="精确率与召回率的调和平均，用于综合衡量规则效果。" /></span><b>{{ pct(overall.f1) }}</b></div>
     </div>
 
     <div class="card card-pad" style="margin-top:18px">
@@ -72,9 +72,11 @@
           <template #default="{ row }"><el-tag :type="severityMeta(row.expectedSeverity).type" size="small" effect="plain">{{ severityMeta(row.expectedSeverity).label }}</el-tag></template>
         </el-table-column>
         <el-table-column label="命中数" width="80" align="center">
+          <template #header>命中数<HelpTip text="该标签预期时段内规则实际产出的线索条数，0 表示漏报。" /></template>
           <template #default="{ row }"><span :class="['hit-count', { hit: row.detectedCount > 0 }]">{{ row.detectedCount }}</span></template>
         </el-table-column>
         <el-table-column label="状态" width="94">
+          <template #header>状态<HelpTip text="已命中 = 规则在预期时段内产生了线索；漏报 = 规则未命中该异常。" /></template>
           <template #default="{ row }">
             <el-tag :type="row.detectedCount > 0 ? 'success' : 'danger'" size="small">{{ row.detectedCount > 0 ? '已命中' : '漏报' }}</el-tag>
           </template>
@@ -99,6 +101,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { DataAnalysis, Download, Refresh, Search, TrendCharts } from '@element-plus/icons-vue'
 import api from '../api'
+import HelpTip from '../components/HelpTip.vue'
 import { severityMeta } from '../utils/labels'
 
 const loading = ref(false)

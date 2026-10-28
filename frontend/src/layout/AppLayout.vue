@@ -19,21 +19,27 @@
       </div>
 
       <div class="nav-groups">
-        <section v-for="group in menuGroups" :key="group.label" class="nav-group">
+        <section v-for="group in visibleGroups" :key="group.label" class="nav-group">
           <div class="nav-caption">{{ group.label }}</div>
           <nav class="nav-list">
-            <router-link
+            <el-tooltip
               v-for="item in group.items"
               :key="item.path"
-              :to="item.path"
-              class="nav-item"
-              :title="sidebarCollapsed ? item.label : undefined"
-              :class="{ active: route.path === item.path || (item.path !== '/dashboard' && route.path.startsWith(item.path)) }"
+              :content="item.desc"
+              placement="right"
+              :show-after="350"
+              popper-class="help-tip-popper"
             >
-              <el-icon><component :is="item.icon" /></el-icon>
-              <span>{{ item.label }}</span>
-              <span v-if="item.badge" class="nav-badge">{{ item.badge }}</span>
-            </router-link>
+              <router-link
+                :to="item.path"
+                class="nav-item"
+                :class="{ active: route.path === item.path || (item.path !== '/dashboard' && route.path.startsWith(item.path)) }"
+              >
+                <el-icon><component :is="item.icon" /></el-icon>
+                <span>{{ item.label }}</span>
+                <span v-if="item.badge" class="nav-badge">{{ item.badge }}</span>
+              </router-link>
+            </el-tooltip>
           </nav>
         </section>
       </div>
@@ -53,7 +59,12 @@
         </div>
         <div class="topbar-right">
           <div class="today">{{ todayText }}</div>
-          <el-tooltip content="打开移动核查端" placement="bottom">
+          <el-tooltip content="术语速查：指标和状态看不明白就点这里" placement="bottom">
+            <el-button class="icon-btn" circle @click="glossaryOpen = true">
+              <el-icon><QuestionFilled /></el-icon>
+            </el-button>
+          </el-tooltip>
+          <el-tooltip v-if="can('mobile:task')" content="打开移动核查端" placement="bottom">
             <el-button class="icon-btn" circle @click="openMobile">
               <el-icon><Iphone /></el-icon>
             </el-button>
@@ -69,7 +80,7 @@
             </div>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="mobile">
+                <el-dropdown-item v-if="can('mobile:task')" command="mobile">
                   <el-icon><Iphone /></el-icon> 进入移动 H5 核查端
                 </el-dropdown-item>
                 <el-dropdown-item command="android">
@@ -92,22 +103,60 @@
         </router-view>
       </main>
     </section>
+
+    <el-drawer v-model="glossaryOpen" title="术语速查" size="420px" class="glossary-drawer">
+      <div class="glossary-search">
+        <el-input v-model="glossaryKeyword" placeholder="搜索术语或说明" clearable :prefix-icon="Search" />
+      </div>
+      <div v-for="group in filteredGlossary" :key="group.label" class="glossary-group">
+        <div class="glossary-group-title">{{ group.label }}</div>
+        <div v-for="item in group.terms" :key="item.term" class="glossary-item">
+          <b>{{ item.term }}</b>
+          <p>{{ item.desc }}</p>
+        </div>
+      </div>
+      <el-empty v-if="!filteredGlossary.length" description="没有匹配的术语" />
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowLeft, ArrowRight, Download, Iphone, SwitchButton } from '@element-plus/icons-vue'
-import { auth, clearAuth } from '../store'
+import { ArrowDown, ArrowLeft, ArrowRight, Download, Iphone, QuestionFilled, Search, SwitchButton } from '@element-plus/icons-vue'
+import api from '../api'
+import { auth, can, clearAuth, setPermissions } from '../store'
+import { glossaryGroups } from '../utils/glossary'
 import { menuGroups } from '../utils/menus'
 
 const route = useRoute()
 const router = useRouter()
 const sidebarCollapsed = ref(false)
+const glossaryOpen = ref(false)
+const glossaryKeyword = ref('')
+
+const visibleGroups = computed(() =>
+  menuGroups
+    .map((group) => ({ ...group, items: group.items.filter((item) => !item.perm || can(item.perm)) }))
+    .filter((group) => group.items.length)
+)
+
+const filteredGlossary = computed(() => {
+  const keyword = glossaryKeyword.value.trim().toLowerCase()
+  if (!keyword) return glossaryGroups
+  return glossaryGroups
+    .map((group) => ({
+      ...group,
+      terms: group.terms.filter((item) => `${item.term}${item.desc}`.toLowerCase().includes(keyword))
+    }))
+    .filter((group) => group.terms.length)
+})
 
 
 const titles = {
+  '/workbench': '今日工作台',
+  '/permissions': '角色权限',
+  '/forbidden': '无权限',
   '/dashboard': '监管大屏',
   '/cockpit': '区域态势',
   '/enterprises': '企业画像',
@@ -126,6 +175,7 @@ const titles = {
 
 const currentTitle = computed(() => {
   if (route.path.startsWith('/enterprises/')) return '企业画像详情'
+  if (route.path.startsWith('/events/')) return '事件详情 · 一案一档'
   return titles[route.path] || '监管工作台'
 })
 
@@ -133,6 +183,16 @@ const todayText = computed(() => {
   const now = new Date()
   const week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()]
   return `${now.getFullYear()} / ${String(now.getMonth() + 1).padStart(2, '0')} / ${String(now.getDate()).padStart(2, '0')} 周${week}`
+})
+
+onMounted(async () => {
+  if (!auth.token) return
+  try {
+    const { data } = await api.get('/auth/me')
+    setPermissions(data.permissions)
+  } catch (error) {
+    // 旧会话或无权限时保持现状，具体接口仍由后端校验
+  }
 })
 
 function openMobile() {
@@ -578,4 +638,18 @@ function onCommand(command) {
   .content { padding: 18px 14px 28px; }
   .user-meta { display: none; }
 }
+</style>
+
+<style>
+.glossary-drawer .el-drawer__body {
+  padding: 14px 18px 28px;
+  background: #f8fafb;
+}
+.glossary-search { position: sticky; top: 0; z-index: 2; padding-bottom: 10px; background: #f8fafb; }
+.glossary-group { margin-top: 14px; background: #fff; border: 1px solid var(--line, #e8eef2); border-radius: 10px; padding: 12px 14px; }
+.glossary-group-title { font-size: 12px; font-weight: 700; color: var(--teal, #168779); letter-spacing: 0.4px; }
+.glossary-item { padding: 9px 0; border-top: 1px dashed #eef3f6; }
+.glossary-item:first-of-type { border-top: none; }
+.glossary-item b { display: block; font-size: 12px; color: var(--ink, #1f2d3d); }
+.glossary-item p { margin: 4px 0 0; font-size: 11px; line-height: 1.75; color: #5c7286; }
 </style>

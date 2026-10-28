@@ -11,6 +11,9 @@ spring:
 app:
   upload-dir: /app/uploads
   mock-source-base: http://127.0.0.1:8080/mock-source/v1
+  jev:
+    enabled: true
+    base-url: http://jev:5178
   data-hub:
     source-base: http://127.0.0.1:8080
     receiver-base: http://127.0.0.1:8080

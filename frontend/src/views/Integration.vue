@@ -6,18 +6,18 @@
         <p class="page-sub">任务下发消息、回执、重试与每日对账记录</p>
       </div>
       <div class="page-actions">
-        <el-button type="primary" :loading="reconciling" @click="reconcile"><el-icon><Connection /></el-icon> 执行对账</el-button>
+        <el-button v-if="can('integration:manage')" type="primary" :loading="reconciling" @click="reconcile"><el-icon><Connection /></el-icon> 执行对账</el-button>
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon> 刷新</el-button>
       </div>
     </div>
 
     <div class="stat-grid">
-      <div class="stat-card"><div class="stat-label">下发消息</div><div class="stat-value">{{ summary.messages || 0 }}<small>条</small></div><div class="stat-hint">outbox 记录</div></div>
+      <div class="stat-card"><div class="stat-label">下发消息<HelpTip text="写入 outbox 下发队列的记录：任务先落库再推送移动端，失败可重试、过程可追溯。" /></div><div class="stat-value">{{ summary.messages || 0 }}<small>条</small></div><div class="stat-hint">outbox 记录</div></div>
       <div class="stat-card"><div class="stat-label">已发送</div><div class="stat-value" style="color:#16a34a">{{ summary.sent || 0 }}<small>条</small></div><div class="stat-hint">状态 SENT</div></div>
       <div class="stat-card"><div class="stat-label">失败</div><div class="stat-value" style="color:#dc2626">{{ summary.failed || 0 }}<small>条</small></div><div class="stat-hint">可人工重发</div></div>
-      <div class="stat-card"><div class="stat-label">已重试</div><div class="stat-value" style="color:#d97706">{{ summary.retried || 0 }}<small>条</small></div><div class="stat-hint">retry_count > 0</div></div>
+      <div class="stat-card"><div class="stat-label">已重试<HelpTip text="重试次数大于 0 的消息数，说明至少经历过一次推送失败后的重发。" /></div><div class="stat-value" style="color:#d97706">{{ summary.retried || 0 }}<small>条</small></div><div class="stat-hint">retry_count &gt; 0</div></div>
       <div class="stat-card"><div class="stat-label">进行中任务</div><div class="stat-value">{{ summary.openTasks || 0 }}<small>件</small></div><div class="stat-hint">未关闭</div></div>
-      <div class="stat-card"><div class="stat-label">超时任务</div><div class="stat-value" style="color:#dc2626">{{ summary.overdueTasks || 0 }}<small>件</small></div><div class="stat-hint">按 SLA 判定</div></div>
+      <div class="stat-card"><div class="stat-label">超时任务<HelpTip text="按任务截止时间与 SLA 时限判定已超期但未关闭的任务，会进入督办列表。" /></div><div class="stat-value" style="color:#dc2626">{{ summary.overdueTasks || 0 }}<small>件</small></div><div class="stat-hint">按 SLA 判定</div></div>
     </div>
 
     <div v-if="reconcileResult" class="card card-pad reconcile-card" style="margin-top:18px">
@@ -25,10 +25,10 @@
       <div class="reconcile-grid">
         <div><span>进行中任务</span><b>{{ reconcileResult.openTasks }}</b></div>
         <div><span>超时任务</span><b class="red">{{ reconcileResult.overdueTasks }}</b></div>
-        <div><span>已下发待回执</span><b class="amber">{{ reconcileResult.waitingReceipt }}</b></div>
+        <div><span>已下发待回执<HelpTip text="任务已写入 outbox 并推送，但移动端超过 1 小时未接收或未反馈。" /></span><b class="amber">{{ reconcileResult.waitingReceipt }}</b></div>
         <div><span>失败消息</span><b class="red">{{ reconcileResult.failedOutbox }}</b></div>
         <div><span>待关闭反馈</span><b>{{ reconcileResult.feedbackTasks }}</b></div>
-        <div><span>对账差异</span><b :class="reconcileResult.diff ? 'red' : 'green'">{{ reconcileResult.diff }}</b></div>
+        <div><span>对账差异<HelpTip text="对账发现的不一致条数（任务无 SENT 消息、回执缺失等）；差异不等于失败，需人工核实后重发或关闭。" /></span><b :class="reconcileResult.diff ? 'red' : 'green'">{{ reconcileResult.diff }}</b></div>
       </div>
       <div class="reconcile-note">对账会检查已下发未回执、超时任务和 outbox 差异；差异不等于失败，需要人工核实后重发或关闭。</div>
     </div>
@@ -44,12 +44,15 @@
         </el-table-column>
         <el-table-column label="目标" width="100" prop="target" />
         <el-table-column label="状态" width="90">
+          <template #header>状态<HelpTip text="SENT 推送成功，FAILED 推送失败可重发，PENDING 等待投递。" /></template>
           <template #default="{ row }"><el-tag size="small" :type="row.status === 'SENT' ? 'success' : row.status === 'FAILED' ? 'danger' : 'warning'">{{ row.status }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="重试" width="70" align="center" prop="retryCount" />
+        <el-table-column label="重试" width="70" align="center" prop="retryCount">
+          <template #header>重试<HelpTip text="该消息累计重发次数；多次失败仍不成功需检查移动端地址与网络。" /></template>
+        </el-table-column>
         <el-table-column label="更新时间" width="160" prop="updatedAt" />
         <el-table-column label="操作" width="90" align="right">
-          <template #default="{ row }"><el-button size="small" :disabled="row.status === 'SENT' && row.retryCount > 0" @click="retry(row)">重发</el-button></template>
+          <template #default="{ row }"><el-button v-if="can('integration:manage')" size="small" :disabled="row.status === 'SENT' && row.retryCount > 0" @click="retry(row)">重发</el-button></template>
         </el-table-column>
       </el-table>
       <div v-if="!outbox.length" class="empty-block"><el-icon><Connection /></el-icon><span>暂无下发消息</span></div>
@@ -115,6 +118,8 @@ import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Connection, InfoFilled, Refresh } from '@element-plus/icons-vue'
 import api from '../api'
+import { can } from '../store'
+import HelpTip from '../components/HelpTip.vue'
 
 const loading = ref(false)
 const reconciling = ref(false)

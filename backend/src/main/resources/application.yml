@@ -27,6 +27,12 @@ spring:
 app:
   upload-dir: ./uploads
   mock-source-base: http://localhost:8080/mock-source/v1
+  jev:
+    enabled: ${JEV_ENABLED:true}
+    base-url: ${JEV_BASE_URL:http://127.0.0.1:5178}
+    engine: ${JEV_ENGINE:auto}
+    threshold: ${JEV_THRESHOLD:0.8}
+    timeout-ms: ${JEV_TIMEOUT_MS:10000}
   data-hub:
     source-base: http://localhost:8080
     receiver-base: http://localhost:8080

@@ -121,7 +121,7 @@ async function doLogin(username, password, target) {
     const { data } = await api.post('/auth/login', { username, password })
     setAuth(data)
     ElMessage.success({ message: `欢迎，${data.name}`, duration: 1600 })
-    router.replace(target || route.query.redirect || '/dashboard')
+    router.replace(target || route.query.redirect || '/workbench')
   } finally {
     loading.value = false
   }
@@ -138,7 +138,7 @@ function submit() {
 function quickLogin(role) {
   form.username = role.username
   form.password = role.password
-  doLogin(role.username, role.password, role.username === 'inspector' ? '/m/tasks' : '/dashboard')
+  doLogin(role.username, role.password)
 }
 
 function mobileLogin() {

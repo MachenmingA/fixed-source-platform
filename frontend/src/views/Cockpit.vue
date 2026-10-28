@@ -12,32 +12,32 @@
     </div>
 
     <div class="stat-grid">
-      <div class="stat-card"><div class="stat-label">监管企业</div><div class="stat-value">{{ overview.enterpriseCount || 0 }}<small>家</small></div><div class="stat-hint">覆盖 {{ overview.regionCount || 0 }} 个区域</div></div>
-      <div class="stat-card"><div class="stat-label">高风险企业</div><div class="stat-value" style="color:#dc2626">{{ overview.highRiskCount || 0 }}<small>家</small></div><div class="stat-hint">C / D 级企业</div></div>
-      <div class="stat-card"><div class="stat-label">待复核事件</div><div class="stat-value" style="color:#d97706">{{ overview.eventPending || 0 }}<small>件</small></div><div class="stat-hint">按 P1/P2/P3 排序</div></div>
-      <div class="stat-card"><div class="stat-label">进行中任务</div><div class="stat-value" style="color:#2563eb">{{ overview.taskOpen || 0 }}<small>件</small></div><div class="stat-hint">含待下发、执行中</div></div>
-      <div class="stat-card"><div class="stat-label">闭环率</div><div class="stat-value" style="color:#16a34a">{{ overview.closureRate || 0 }}<small>%</small></div><div class="stat-hint">已关闭 / 全部任务</div></div>
-      <div class="stat-card"><div class="stat-label">AI 拒答</div><div class="stat-value" style="color:#b45309">{{ overview.aiRefusal || 0 }}<small>条</small></div><div class="stat-hint">无依据时明确拒答</div></div>
+      <div class="stat-card"><div class="stat-label">监管企业<HelpTip text="台账中纳入日常监管的企业总数。" /></div><div class="stat-value">{{ overview.enterpriseCount || 0 }}<small>家</small></div><div class="stat-hint">覆盖 {{ overview.regionCount || 0 }} 个区域</div></div>
+      <div class="stat-card"><div class="stat-label">高风险企业<HelpTip text="企业风险画像为 C 或 D 级的企业数，A 级风险最低、D 级最高。" /></div><div class="stat-value" style="color:#dc2626">{{ overview.highRiskCount || 0 }}<small>家</small></div><div class="stat-hint">C / D 级企业</div></div>
+      <div class="stat-card"><div class="stat-label">待复核事件<HelpTip text="同一企业、排口、污染物在相邻时段的线索聚合成事件；此处为尚未人工确认的事件数。" /></div><div class="stat-value" style="color:#d97706">{{ overview.eventPending || 0 }}<small>件</small></div><div class="stat-hint">按 P1/P2/P3 排序</div></div>
+      <div class="stat-card"><div class="stat-label">进行中任务<HelpTip text="核查任务中待下发、已下发和执行中的部分，尚未反馈关闭。" /></div><div class="stat-value" style="color:#2563eb">{{ overview.taskOpen || 0 }}<small>件</small></div><div class="stat-hint">含待下发、执行中</div></div>
+      <div class="stat-card"><div class="stat-label">闭环率<HelpTip text="已关闭核查任务占全部任务的比例，反映处置进度，不等同于整改达标。" /></div><div class="stat-value" style="color:#16a34a">{{ overview.closureRate || 0 }}<small>%</small></div><div class="stat-hint">已关闭 / 全部任务</div></div>
+      <div class="stat-card"><div class="stat-label">AI 拒答<HelpTip text="知识库未检索到对应法规条款时不给确定结论，提示人工补充依据；AI 仅作辅助。" /></div><div class="stat-value" style="color:#b45309">{{ overview.aiRefusal || 0 }}<small>条</small></div><div class="stat-hint">无依据时明确拒答</div></div>
     </div>
 
     <div class="grid-2" style="margin-top:18px">
       <div class="card card-pad">
-        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 区域风险与事件密度</h3><span class="soft-pill">风险均分 / 事件数</span></div>
+        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 区域风险与事件密度<HelpTip text="风险均分为区域内企业风险分（0–100）的平均值；事件数为该区域统计的事件数量，需结合企业数量一起看。" /></h3><span class="soft-pill">风险均分 / 事件数</span></div>
         <EChart :option="regionOption" height="310px" />
       </div>
       <div class="card card-pad">
-        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 风险等级矩阵</h3><span class="soft-pill">A → D</span></div>
+        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 风险等级矩阵<HelpTip text="按区域 × 企业风险等级统计企业数，格内数字为企业家数，颜色越深企业越集中；A 级最低、D 级最高。" /></h3><span class="soft-pill">A → D</span></div>
         <EChart :option="matrixOption" height="310px" />
       </div>
     </div>
 
     <div class="grid-2" style="margin-top:18px">
       <div class="card card-pad">
-        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 行业风险概览</h3><span class="soft-pill">{{ (overview.industries || []).length }} 个行业</span></div>
+        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 行业风险概览<HelpTip text="展示前 8 个行业的风险均分与事件数，对比时注意各行业企业数量不同，样本少的数值波动更大。" /></h3><span class="soft-pill">{{ (overview.industries || []).length }} 个行业</span></div>
         <EChart :option="industryOption" height="300px" />
       </div>
       <div class="card card-pad">
-        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 重点事件</h3><router-link class="more-link" to="/events">进入工作台 <el-icon><ArrowRight /></el-icon></router-link></div>
+        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 重点事件<HelpTip text="左侧色块 P1/P2/P3 为事件处置优先级，P1 最急；点击进入事件工作台核对证据后再确认。" /></h3><router-link class="more-link" to="/events">进入工作台 <el-icon><ArrowRight /></el-icon></router-link></div>
         <div class="event-list">
           <div v-for="event in overview.topEvents || []" :key="event.id" class="event-row" @click="openEvent(event)">
             <div class="event-priority" :class="event.priority?.toLowerCase()">{{ event.priority }}</div>
@@ -53,7 +53,7 @@
     </div>
 
     <div class="card card-pad" style="margin-top:18px">
-      <div class="card-head"><h3 class="card-title"><span class="dot"></span> 区域明细</h3><span class="soft-pill">可下钻到企业画像</span></div>
+      <div class="card-head"><h3 class="card-title"><span class="dot"></span> 区域明细<HelpTip text="点击任意一行按该区域筛选企业台账，可继续下钻到企业画像。" /></h3><span class="soft-pill">可下钻到企业画像</span></div>
       <el-table :data="overview.regions || []" style="width:100%" @row-click="goEnterprises">
         <el-table-column prop="region" label="区域" width="120" />
         <el-table-column label="企业" width="90" align="center">
@@ -93,6 +93,7 @@ import { useRouter } from 'vue-router'
 import { ArrowRight, DataLine, Refresh } from '@element-plus/icons-vue'
 import api from '../api'
 import EChart from '../components/EChart.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { statusMeta } from '../utils/labels'
 
 const router = useRouter()
@@ -166,7 +167,7 @@ async function load() {
 }
 
 function openEvent(event) {
-  router.push({ path: '/events', query: { id: event.id } })
+  router.push(`/events/${event.id}`)
 }
 
 function goEnterprises(row) {

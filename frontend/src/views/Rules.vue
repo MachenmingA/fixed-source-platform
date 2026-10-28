@@ -6,7 +6,7 @@
         <p class="page-sub">规则版本、窗口、阈值和启停管理；首期实现 R001—R005</p>
       </div>
       <div class="page-actions">
-        <div class="soft-pill green">{{ enabledCount }} 条已启用</div>
+        <div class="soft-pill green">{{ enabledCount }} 条已启用<HelpTip text="启停状态：启用后规则才参与扫描并生成线索；停用后历史线索保留，但不再新增。" /></div>
         <router-link to="/backtest"><el-button type="primary" plain><el-icon><TrendCharts /></el-icon> 规则回测</el-button></router-link>
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon> 刷新</el-button>
       </div>
@@ -16,7 +16,7 @@
       <div v-for="rule in rules" :key="rule.ruleCode" class="card rule-card" :class="{ disabled: !rule.enabled }">
         <div class="rule-head">
           <div>
-            <div class="rule-code">{{ rule.ruleCode }}<span class="version">{{ rule.version }}</span></div>
+            <div class="rule-code">{{ rule.ruleCode }}<span class="version">{{ rule.version }}</span><HelpTip v-if="ruleTips[rule.ruleCode]" :text="ruleTips[rule.ruleCode]" /></div>
             <h3>{{ rule.name }}</h3>
           </div>
           <div class="rule-actions">
@@ -31,11 +31,11 @@
         </div>
         <div class="rule-desc">{{ rule.description }}</div>
         <div class="rule-meta">
-          <span><b>类别</b>{{ rule.category }}</span>
-          <span><b>粒度</b>{{ rule.granularity }}</span>
-          <span><b>窗口</b>{{ rule.windowHours }}h</span>
+          <span><b>类别<HelpTip text="规则类别，如浓度超限、数据完整性、过程异常，用于分组和筛查。" /></b>{{ rule.category }}</span>
+          <span><b>粒度<HelpTip text="判定粒度：按小时、按日汇总或按状态记录判断，决定线索的时间单元。" /></b>{{ rule.granularity }}</span>
+          <span><b>窗口<HelpTip text="回看窗口：规则向前扫描的小时数，超出窗口的历史数据不参与本次判定。" /></b>{{ rule.windowHours }}h</span>
         </div>
-        <div class="rule-expr"><span>判定</span><code>{{ rule.thresholdExpr }}</code></div>
+        <div class="rule-expr"><span>判定<HelpTip text="判定表达式，把实测触发值与阈值比较（如 value > limit），条件成立即生成线索。" /></span><code>{{ rule.thresholdExpr }}</code></div>
       </div>
     </div>
 
@@ -44,13 +44,16 @@
         <el-form-item label="规则">
           <el-input :model-value="`${editing.ruleCode} ${editing.name}`" disabled />
         </el-form-item>
-        <el-form-item label="窗口（小时）">
+        <el-form-item>
+          <template #label>窗口（小时）<HelpTip text="调整只影响后续扫描，取值 1—168 小时；过短会漏掉持续异常，过长会重复命中。" /></template>
           <el-input-number v-model="editing.windowHours" :min="1" :max="168" style="width:180px" />
         </el-form-item>
-        <el-form-item label="判定表达式">
+        <el-form-item>
+          <template #label>判定表达式<HelpTip text="仅支持简单比较式，例如 value > limit；修改前建议先跑回测验证效果。" /></template>
           <el-input v-model="editing.thresholdExpr" placeholder="例如 value > limit" />
         </el-form-item>
-        <el-form-item label="版本">
+        <el-form-item>
+          <template #label>版本<HelpTip text="版本号用于追溯规则调整历史，回测批次会记录当时使用的规则版本。" /></template>
           <el-input v-model="editing.version" style="width:180px" />
         </el-form-item>
         <el-form-item label="说明">
@@ -86,15 +89,24 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Edit, Refresh, TrendCharts } from '@element-plus/icons-vue'
 import api from '../api'
-import { hasRole } from '../store'
+import { can } from '../store'
+import HelpTip from '../components/HelpTip.vue'
 
 const loading = ref(false)
 const saving = ref(false)
 const rules = ref([])
 const editVisible = ref(false)
 const editing = ref(null)
-const isAdmin = computed(() => hasRole('admin'))
+const isAdmin = computed(() => can('rule:manage'))
 const enabledCount = computed(() => rules.value.filter((x) => x.enabled).length)
+
+const ruleTips = {
+  R001: '浓度超限：某小时实测浓度超过该污染物的执行限值即命中；触发值为实测值，阈值为标准限值。',
+  R002: '数据缺失：应到小时没有有效监测数据，缺失小时数达到设定值时命中。',
+  R003: '连续恒值：一段时间内读数几乎不变，常见于设备卡死或数据冻结，属于过程异常。',
+  R004: '异常突变：相邻小时读数剧烈跳变，可能来自设备故障或干扰，需核对原始数据。',
+  R005: '状态不一致：停运、故障、校准等运行状态标记与实际监测值变化矛盾时命中。'
+}
 
 async function load() {
   loading.value = true

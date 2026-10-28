@@ -14,7 +14,7 @@
 
     <div class="stat-grid">
       <div v-for="card in cards" :key="card.label" class="stat-card">
-        <div class="stat-label">{{ card.label }}</div>
+        <div class="stat-label">{{ card.label }}<HelpTip v-if="card.tip" :text="card.tip" /></div>
         <div class="stat-value" :style="{ color: card.color }">{{ card.value }}</div>
         <div class="stat-hint">{{ card.hint }}</div>
       </div>
@@ -23,6 +23,7 @@
     <div class="card" style="margin-top:18px">
       <el-table :data="batches" v-loading="loading" style="width:100%">
         <el-table-column label="批次" min-width="200">
+          <template #header>批次<HelpTip text="一次按业务日期拉取模拟数据源的执行记录，批次号可追溯每条小时数据的来源。" /></template>
           <template #default="{ row }">
             <div class="batch-no">{{ row.batchNo }}</div>
             <div class="batch-source">{{ row.source }} · {{ row.bizDate }}</div>
@@ -36,9 +37,11 @@
           </template>
         </el-table-column>
         <el-table-column label="应收 / 实收" width="135">
+          <template #header>应收 / 实收<HelpTip text="应收是应到条数（点位 × 污染物 × 24 小时），实收是实际入库条数；两者不等说明采集不完整。" /></template>
           <template #default="{ row }"><span class="mono">{{ row.expectedCount }} / {{ row.receivedCount }}</span></template>
         </el-table-column>
         <el-table-column label="成功 / 失败" width="125">
+          <template #header>成功 / 失败<HelpTip text="成功为校验通过并写入小时数据的条数，失败为解析或校验未通过、需补采的条数。" /></template>
           <template #default="{ row }"><span class="mono success">{{ row.successCount }}</span> / <span class="mono fail">{{ row.failedCount }}</span></template>
         </el-table-column>
         <el-table-column label="开始时间" width="160" prop="startedAt" />
@@ -87,7 +90,7 @@
       <div class="contract">
         <div class="contract-item"><span>基础资料</span><code>GET /mock-source/v1/base-data</code><small>企业、排口、点位、污染物</small></div>
         <div class="contract-item"><span>小时数据</span><code>GET /mock-source/v1/monitoring?bizDate=YYYY-MM-DD</code><small>按日期分页返回，含 6 类异常剧本</small></div>
-        <div class="contract-item"><span>采集策略</span><code>每日 02:00 拉取 T-1</code><small>批次幂等、重跑、补采和失败重试</small></div>
+        <div class="contract-item"><span>采集策略<HelpTip text="批次幂等：同一业务日期重复采集不会产生重复数据，只补采缺失或失败的记录，可安全重跑。" /></span><code>每日 02:00 拉取 T-1</code><small>批次幂等、重跑、补采和失败重试</small></div>
       </div>
     </div>
   </div>
@@ -98,7 +101,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { CircleCheck, Edit, Refresh, VideoPlay } from '@element-plus/icons-vue'
 import api from '../api'
-import { hasRole } from '../store'
+import HelpTip from '../components/HelpTip.vue'
+import { can } from '../store'
 
 const loading = ref(false)
 const showEndedAt = ref(window.innerWidth >= 1440)
@@ -112,14 +116,14 @@ const batches = ref([])
 const dataSources = ref([])
 const sourceVisible = ref(false)
 const editingSource = ref(null)
-const isAdmin = hasRole('admin')
+const isAdmin = can('collect:run')
 
 const latest = computed(() => batches.value[0] || {})
 const cards = computed(() => [
   { label: '最近批次', value: latest.value.batchNo ? '…' + latest.value.batchNo.slice(-8) : '—', hint: latest.value.bizDate || '暂无采集', color: '#13253d' },
-  { label: '应收数据', value: latest.value.expectedCount || 0, hint: '按日点位 × 污染物 × 24h', color: '#3b82f6' },
-  { label: '实收数据', value: latest.value.receivedCount || 0, hint: `成功 ${latest.value.successCount || 0} 条`, color: '#168779' },
-  { label: '失败数据', value: latest.value.failedCount || 0, hint: '失败明细会保留并支持补采', color: '#ef4444' }
+  { label: '应收数据', value: latest.value.expectedCount || 0, hint: '按日点位 × 污染物 × 24h', tip: '应收是本次采集应到的数据量，按点位、污染物和 24 小时估算。', color: '#3b82f6' },
+  { label: '实收数据', value: latest.value.receivedCount || 0, hint: `成功 ${latest.value.successCount || 0} 条`, tip: '实收是接口实际返回并入库的条数，低于应收说明数据源缺数或分页中断。', color: '#168779' },
+  { label: '失败数据', value: latest.value.failedCount || 0, hint: '失败明细会保留并支持补采', tip: '校验或解析未通过的条数，失败明细会保留，可按批次补采重跑。', color: '#ef4444' }
 ])
 
 async function load() {

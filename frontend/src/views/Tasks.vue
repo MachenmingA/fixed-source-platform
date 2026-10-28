@@ -6,7 +6,10 @@
         <p class="page-sub">任务下发、现场反馈、SLA 督办和闭环审核</p>
       </div>
       <div class="page-actions">
-        <div v-if="stats.overdue" class="soft-pill red">超时 {{ stats.overdue }}</div>
+        <div v-if="stats.overdue" class="soft-pill red">
+          超时 {{ stats.overdue }}
+          <HelpTip text="已超过 SLA 时限仍未反馈的任务数，需优先督办。" />
+        </div>
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon> 刷新</el-button>
       </div>
     </div>
@@ -24,7 +27,7 @@
           <span class="flow-no">{{ String(index + 1).padStart(2, '0') }}</span>
           <span class="flow-icon"><el-icon><component :is="step.icon" /></el-icon></span>
           <div class="flow-copy">
-            <span>{{ step.label }}</span>
+            <span>{{ step.label }}<HelpTip v-if="step.tip" :text="step.tip" /></span>
             <b>{{ step.value }}<small>件</small></b>
             <em>{{ step.hint }}</em>
           </div>
@@ -47,6 +50,10 @@
     <div class="card">
       <el-table :data="tasks" v-loading="loading" style="width:100%">
         <el-table-column label="任务" min-width="280">
+          <template #header>
+            任务
+            <HelpTip text="任务由已确认的线索生成，一个线索对应一条核查任务，是现场核查与闭环的对象。" />
+          </template>
           <template #default="{ row }">
             <div class="task-cell">
               <div class="task-icon" :class="statusClass(row.status)"><el-icon><Tickets /></el-icon></div>
@@ -58,10 +65,14 @@
           </template>
         </el-table-column>
         <el-table-column label="状态" width="104">
+          <template #header>状态 <HelpTip text="任务状态：待下发 → 已下发 → 执行中 → 已反馈 → 已关闭，与线索状态分开维护。" /></template>
           <template #default="{ row }"><el-tag :type="statusMeta(row.status).type" size="small">{{ statusMeta(row.status).label }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="执行人" width="110" prop="assignee" />
+        <el-table-column label="执行人" width="110" prop="assignee">
+          <template #header>执行人 <HelpTip text="接收并执行现场核查的人员，通过移动 H5 / Android 端接单并回传结果。" /></template>
+        </el-table-column>
         <el-table-column label="截止时间" width="150">
+          <template #header>截止时间 <HelpTip text="SLA 时限：从下发起要求在设定小时数内反馈，超时任务进入督办列表。" /></template>
           <template #default="{ row }">
             <div class="due" :class="{ overdue: row.slaStatus === 'OVERDUE' }">
               {{ row.dueAt || '—' }}
@@ -70,14 +81,21 @@
           </template>
         </el-table-column>
         <el-table-column label="督办" width="70" align="center">
+          <template #header>督办 <HelpTip text="对超时或临近时限的任务再次提醒现场人员，并累计督办次数。" /></template>
           <template #default="{ row }"><span class="urge">{{ row.urgeCount || 0 }}</span></template>
         </el-table-column>
         <el-table-column label="操作" width="260" align="right">
           <template #default="{ row }">
-            <el-button v-if="row.status === 'PENDING_DISPATCH'" size="small" type="success" @click="dispatchTask(row)">下发</el-button>
-            <el-button v-if="['DISPATCHED','IN_PROGRESS'].includes(row.status)" size="small" @click="urgeTask(row)">督办</el-button>
-            <el-button v-if="['DISPATCHED','IN_PROGRESS','FEEDBACK'].includes(row.status)" size="small" type="primary" plain @click="openFeedback(row)">反馈</el-button>
-            <el-button v-if="row.status === 'FEEDBACK'" size="small" type="success" plain @click="closeTask(row)">关闭</el-button>
+            <el-button v-if="can('task:manage') && row.status === 'PENDING_DISPATCH'" size="small" type="success" @click="dispatchTask(row)">
+              下发
+              <span @click.stop><HelpTip text="推送到移动 H5 / Android 现场端；任务先写入下发队列（outbox），失败会自动重试。" /></span>
+            </el-button>
+            <el-button v-if="can('task:manage') && ['DISPATCHED','IN_PROGRESS'].includes(row.status)" size="small" @click="urgeTask(row)">督办</el-button>
+            <el-button v-if="can('task:feedback') && ['DISPATCHED','IN_PROGRESS','FEEDBACK'].includes(row.status)" size="small" type="primary" plain @click="openFeedback(row)">
+              反馈
+              <span @click.stop><HelpTip text="填写现场核查结果与附件即现场回执；与下发回执不一致时，会在集成对账中记为差异。" /></span>
+            </el-button>
+            <el-button v-if="can('task:manage') && row.status === 'FEEDBACK'" size="small" type="success" plain @click="closeTask(row)">关闭</el-button>
             <el-button size="small" link @click="openFeedback(row)">查看</el-button>
           </template>
         </el-table-column>
@@ -97,7 +115,7 @@
             <div><b :class="{ danger: stats.overdue }">{{ stats.overdue }}</b><span>超时</span></div>
           </div>
           <div class="bridge-actions">
-            <el-button type="primary" @click="openMobile"><el-icon><Iphone /></el-icon> 打开移动 H5</el-button>
+            <el-button v-if="can('mobile:task')" type="primary" @click="openMobile"><el-icon><Iphone /></el-icon> 打开移动 H5</el-button>
             <a class="apk-link" href="/downloads/fixed-source-mobile-debug.apk" target="_blank">下载 Android APK</a>
           </div>
         </div>
@@ -122,7 +140,10 @@
         </div>
         <div class="closure-main">
           <div class="closure-ring" :style="closureRingStyle">
-            <div><strong>{{ closureRate }}<small>%</small></strong><span>闭环率</span></div>
+            <div>
+              <strong>{{ closureRate }}<small>%</small></strong>
+              <span>闭环率 <HelpTip text="已关闭任务 / 全部任务；超时任务应优先督办，现场反馈后及时审核关闭。" /></span>
+            </div>
           </div>
           <div class="closure-stats">
             <div v-for="step in flowSteps" :key="step.label">
@@ -145,7 +166,8 @@
         <el-tag :type="statusMeta(activeTask.status).type">{{ statusMeta(activeTask.status).label }}</el-tag>
       </div>
       <el-form label-position="top">
-        <el-form-item label="核查结果">
+        <el-form-item>
+          <template #label>核查结果 <HelpTip text="现场核查结论；选「发现问题」需补充问题与处置情况，提交后进入待审核。" /></template>
           <el-radio-group v-model="feedback.result">
             <el-radio-button value="NORMAL">未发现问题</el-radio-button>
             <el-radio-button value="ISSUE">发现问题</el-radio-button>
@@ -185,7 +207,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ChatLineRound, CircleCheck, Iphone, Refresh, Search, Tickets, Upload, VideoPlay } from '@element-plus/icons-vue'
 import api from '../api'
-import { auth, hasRole } from '../store'
+import HelpTip from '../components/HelpTip.vue'
+import { auth, can } from '../store'
 import { statusMeta } from '../utils/labels'
 
 const loading = ref(false)
@@ -214,9 +237,9 @@ const stats = computed(() => ({
 }))
 
 const flowSteps = computed(() => [
-  { label: '待下发', value: stats.value.pending, hint: '已完成研判，等待派单', icon: Tickets, tone: 'amber' },
+  { label: '待下发', value: stats.value.pending, hint: '已完成研判，等待派单', icon: Tickets, tone: 'amber', tip: '已研判确认、尚未推送移动端；下发后进入现场执行。' },
   { label: '现场执行', value: stats.value.open, hint: '已下发 / 现场接收', icon: VideoPlay, tone: 'blue' },
-  { label: '待审核反馈', value: stats.value.feedback, hint: '现场已回传，等待关闭', icon: ChatLineRound, tone: 'green' },
+  { label: '待审核反馈', value: stats.value.feedback, hint: '现场已回传，等待关闭', icon: ChatLineRound, tone: 'green', tip: '现场已回传、等待审核关闭；超过 SLA 未回传的计入待回执。' },
   { label: '已闭环', value: stats.value.closed, hint: '审核关闭并回写画像', icon: CircleCheck, tone: 'navy' }
 ])
 

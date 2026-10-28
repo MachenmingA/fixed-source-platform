@@ -25,14 +25,14 @@
         <button class="tool-btn" @click="toggleFullscreen">
           <el-icon><FullScreen /></el-icon>{{ isFullscreen ? '退出全屏' : '全屏' }}
         </button>
-        <button class="collect-btn" :disabled="collecting" @click="runCollect">
+        <button v-if="canCollect" class="collect-btn" :disabled="collecting" @click="runCollect">
           <el-icon><VideoPlay /></el-icon>{{ collecting ? '采集中…' : '运行今日采集' }}
         </button>
       </div>
     </header>
 
     <div class="ticker">
-      <span class="ticker-label"><i></i> LIVE</span>
+      <span class="ticker-label"><i></i> LIVE<HelpTip text="播报最新采集批次、待复核事件数与 P1 数量。待复核事件由多条线索聚合而成、尚未人工确认；P1 为需优先处置的最高优先级。" /></span>
       <div class="ticker-main">
         <span>{{ tickerText }}</span>
       </div>
@@ -46,13 +46,13 @@
           <div class="panel-head map-head">
             <div class="panel-title">
               <span class="panel-kicker">SPATIAL SITUATION · BEIJING</span>
-              <h2>固定污染源风险地图</h2>
+              <h2>固定污染源风险地图<HelpTip text="按区域聚合企业风险，可切换热力、密度、事件三类图层；点击区域或企业点位可下钻查看详情。" /></h2>
             </div>
             <div class="map-head-tools">
               <div class="layer-switch">
-                <button :class="{ active: layer === 'risk' }" @click="layer = 'risk'">风险热力</button>
-                <button :class="{ active: layer === 'density' }" @click="layer = 'density'">企业密度</button>
-                <button :class="{ active: layer === 'event' }" @click="layer = 'event'">事件分布</button>
+                <button :class="{ active: layer === 'risk' }" @click="layer = 'risk'">风险热力<HelpTip text="区面按区域风险均分着色，点位按单家企业风险等级着色，颜色越暖风险越高。" /></button>
+                <button :class="{ active: layer === 'density' }" @click="layer = 'density'">企业密度<HelpTip text="区面按区域在管企业数量着色，越亮表示企业越集中。" /></button>
+                <button :class="{ active: layer === 'event' }" @click="layer = 'event'">事件分布<HelpTip text="区面按区域未闭环事件数着色，便于发现事件集中的区域。" /></button>
               </div>
               <button class="map-reset" title="放大地图" @click="mapRef?.zoomIn()">+</button>
               <button class="map-reset" title="缩小地图" @click="mapRef?.zoomOut()">−</button>
@@ -75,9 +75,9 @@
             />
 
             <div class="map-badge">
-              <div><span>在管企业</span><b>{{ overview.activeEnterpriseCount || 0 }}</b></div>
-              <div><span>监测点位</span><b>{{ overview.pointCount || 0 }}</b></div>
-              <div><span>撒点企业</span><b>{{ mapEnterprises.length }}</b></div>
+              <div><span>在管企业<HelpTip text="台账中纳入日常监管的企业总数。" /></span><b>{{ overview.activeEnterpriseCount || 0 }}</b></div>
+              <div><span>监测点位<HelpTip text="企业排放口绑定的在线监测点位数量，一家企业可有多个点位。" /></span><b>{{ overview.pointCount || 0 }}</b></div>
+              <div><span>撒点企业<HelpTip text="已维护经纬度、能在地图上定位的企业数；少于在管企业说明坐标待补全。" /></span><b>{{ mapEnterprises.length }}</b></div>
             </div>
 
             <div class="map-legend">
@@ -86,7 +86,7 @@
                 <span><i style="background:#3b82f6"></i>B</span>
                 <span><i style="background:#fbbf24"></i>C</span>
                 <span><i style="background:#f87171"></i>D</span>
-                <em>区面：风险均分 · 点位：企业风险</em>
+                <em>区面：风险均分 · 点位：企业风险<HelpTip text="A–D 为企业风险画像等级，A 最低、D 最高，C、D 级计入高风险；颜色只表示关注优先级。" /></em>
               </template>
               <template v-else>
                 <span>低</span><i class="legend-gradient" :class="layer"></i><span>高</span>
@@ -117,13 +117,13 @@
               <div class="insp-risk">
                 <strong :style="{ color: riskMeta(selectedEnterpriseInfo.riskLevel).color }">{{ selectedEnterpriseInfo.riskScore }}</strong>
                 <div>
-                  <span>综合风险分</span>
+                  <span>综合风险分<HelpTip text="企业风险画像得分（0–100），综合事件、线索、整改和信用计算，越高越需优先核实。" /></span>
                   <div class="insp-bar"><i :style="{ width: `${Math.min(100, selectedEnterpriseInfo.riskScore || 0)}%`, background: riskMeta(selectedEnterpriseInfo.riskLevel).color }"></i></div>
                 </div>
               </div>
               <div class="insp-grid">
                 <div><span>监测点位</span><b>{{ selectedEnterpriseInfo.pointCount ?? 0 }} 个</b></div>
-                <div><span>待复核事件</span><b :class="{ hot: selectedEnterpriseInfo.pendingEvents > 0 }">{{ selectedEnterpriseInfo.pendingEvents ?? 0 }} 件</b></div>
+                <div><span>待复核事件<HelpTip text="已聚合成事件但尚未人工确认的数量，按 P1/P2/P3 优先级排队处置。" /></span><b :class="{ hot: selectedEnterpriseInfo.pendingEvents > 0 }">{{ selectedEnterpriseInfo.pendingEvents ?? 0 }} 件</b></div>
                 <div><span>生产状态</span><b>{{ productionMeta(selectedEnterpriseInfo.productionStatus).label }}</b></div>
                 <div><span>所属区域</span><b>{{ selectedEnterpriseInfo.region }}</b></div>
               </div>
@@ -138,14 +138,14 @@
                 <span class="insp-level region">{{ selectedRegionInfo.region }}</span>
                 <div class="insp-title">
                   <b>区域监管态势</b>
-                  <span>风险均分 {{ selectedRegionInfo.avgRisk }} · {{ selectedRegionInfo.count }} 家在管</span>
+                  <span>风险均分 {{ selectedRegionInfo.avgRisk }} · {{ selectedRegionInfo.count }} 家在管<HelpTip text="区域内企业风险分（0–100）的平均值，用于横向比较区域整体压力。" /></span>
                 </div>
                 <button class="insp-close" @click="clearSelection">×</button>
               </div>
               <div class="insp-grid region-grid">
                 <div><span>在管企业</span><b>{{ selectedRegionInfo.count }} 家</b></div>
                 <div><span>高风险</span><b class="hot">{{ selectedRegionInfo.highRisk || 0 }} 家</b></div>
-                <div><span>未闭环事件</span><b>{{ selectedRegionInfo.eventCount || 0 }} 件</b></div>
+                <div><span>未闭环事件<HelpTip text="尚未关闭的事件数，含待复核、研判和处置中的事件。" /></span><b>{{ selectedRegionInfo.eventCount || 0 }} 件</b></div>
                 <div><span>风险均分</span><b>{{ selectedRegionInfo.avgRisk }}</b></div>
               </div>
               <div class="region-enterprises">
@@ -170,7 +170,7 @@
     </div>
 
     <footer class="screen-footer">
-      <span><i></i> 数据链路：模拟数据源 → 每日采集 → 规则引擎 → 事件聚合 → AI 研判 → 任务闭环</span>
+      <span><i></i> 数据链路：模拟数据源 → 每日采集 → 规则引擎 → 事件聚合 → AI 研判 → 任务闭环<HelpTip text="链路中的 AI 研判只作辅助：概率未做统计校准，结论仍需人工确认。" /></span>
       <span>最近批次 {{ latestBatch?.batchNo || '—' }} · {{ latestBatch?.finishedAt || '—' }}</span>
       <span>数据仅用于毕业设计演示，不接入真实企业生产数据</span>
     </footer>
@@ -228,8 +228,9 @@ import {
 } from '@element-plus/icons-vue'
 import api from '../api'
 import BeijingRiskMap from '../components/BeijingRiskMap.vue'
+import HelpTip from '../components/HelpTip.vue'
 import { productionMeta } from '../utils/dicts'
-import { auth, clearAuth, hasRole } from '../store'
+import { auth, can, clearAuth } from '../store'
 import { menuGroups } from '../utils/menus'
 
 const route = useRoute()
@@ -249,7 +250,8 @@ const now = ref(new Date())
 let clockTimer = null
 let refreshTimer = null
 
-const canMaintain = computed(() => hasRole('reviewer', 'admin'))
+const canMaintain = computed(() => can('enterprise:edit'))
+const canCollect = computed(() => can('collect:run'))
 const latestBatch = computed(() => overview.value.latestBatch || null)
 const mapEnterprises = computed(() => overview.value.mapEnterprises || [])
 const regionStats = computed(() => overview.value.regionStats || [])
@@ -466,6 +468,21 @@ onBeforeUnmount(() => {
 }
 .bigscreen:fullscreen::backdrop {
   background: #04121b;
+}
+
+/* 暗色大屏下默认问号偏暗，统一提亮保证可见 */
+.bigscreen :deep(.help-tip) {
+  color: rgba(255, 255, 255, 0.45);
+}
+/* 地图徽标整体 pointer-events:none，单独放开问号；徽标/浮层内小字号标签会覆盖问号样式，这里显式复位 */
+.map-badge :deep(.help-tip) {
+  pointer-events: auto;
+}
+.bigscreen .map-badge :deep(.help-tip),
+.bigscreen .insp-risk :deep(.help-tip),
+.bigscreen .insp-title :deep(.help-tip) {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
 }
 
 .bg-grid {

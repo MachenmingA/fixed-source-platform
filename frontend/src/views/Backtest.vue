@@ -20,7 +20,7 @@
         <div class="run-actions">
           <el-date-picker v-model="range" type="daterange" value-format="YYYY-MM-DD" range-separator="至"
             start-placeholder="开始日期" end-placeholder="结束日期" :clearable="false" style="width:260px" />
-          <el-button type="primary" :loading="running" @click="runBacktest"><el-icon><VideoPlay /></el-icon> 运行回测</el-button>
+          <el-button v-if="can('backtest:run')" type="primary" :loading="running" @click="runBacktest"><el-icon><VideoPlay /></el-icon> 运行回测</el-button>
         </div>
       </div>
       <div class="method-note">
@@ -30,19 +30,19 @@
     </div>
 
     <div class="metric-grid" style="margin-top:18px">
-      <div class="metric-card"><span>真值标签</span><b>{{ overall.labels || 0 }}</b><small>条</small></div>
-      <div class="metric-card"><span>规则命中</span><b>{{ overall.detected || 0 }}</b><small>条</small></div>
-      <div class="metric-card"><span>TP 正确命中</span><b class="green">{{ overall.tp || 0 }}</b><small>条</small></div>
-      <div class="metric-card"><span>FP 误报</span><b class="red">{{ overall.fp || 0 }}</b><small>条</small></div>
-      <div class="metric-card"><span>FN 漏报</span><b class="amber">{{ overall.fn || 0 }}</b><small>条</small></div>
-      <div class="metric-card highlight"><span>Precision</span><b>{{ pct(overall.precision) }}</b><small>精确率</small></div>
-      <div class="metric-card highlight"><span>Recall</span><b>{{ pct(overall.recall) }}</b><small>召回率</small></div>
-      <div class="metric-card highlight"><span>F1</span><b>{{ pct(overall.f1) }}</b><small>综合指标</small></div>
+      <div class="metric-card"><span>真值标签<HelpTip text="人为注入的异常真值，用于回测和演示，不代表真实企业违法事实。" /></span><b>{{ overall.labels || 0 }}</b><small>条</small></div>
+      <div class="metric-card"><span>规则命中<HelpTip text="规则引擎在该窗口生成的线索数，可能多于标签（误报）或少于标签（漏报）。" /></span><b>{{ overall.detected || 0 }}</b><small>条</small></div>
+      <div class="metric-card"><span>TP 正确命中<HelpTip text="True Positive：命中且对应真值标签的条数，按分组取 min(标签数, 命中数)。" /></span><b class="green">{{ overall.tp || 0 }}</b><small>条</small></div>
+      <div class="metric-card"><span>FP 误报<HelpTip text="False Positive：命中但没有对应标签的条数，即误报，越多精确率越低。" /></span><b class="red">{{ overall.fp || 0 }}</b><small>条</small></div>
+      <div class="metric-card"><span>FN 漏报<HelpTip text="False Negative：有标签但规则没有命中的条数，即漏报，越多召回率越低。" /></span><b class="amber">{{ overall.fn || 0 }}</b><small>条</small></div>
+      <div class="metric-card highlight"><span>Precision<HelpTip text="精确率：命中里真正异常的比例，TP ÷ (TP + FP)，越高误报越少。" /></span><b>{{ pct(overall.precision) }}</b><small>精确率</small></div>
+      <div class="metric-card highlight"><span>Recall<HelpTip text="召回率：真实异常被规则发现的比例，TP ÷ (TP + FN)，越高漏报越少。" /></span><b>{{ pct(overall.recall) }}</b><small>召回率</small></div>
+      <div class="metric-card highlight"><span>F1<HelpTip text="精确率与召回率的调和平均，用于综合对比不同规则或版本的效果。" /></span><b>{{ pct(overall.f1) }}</b><small>综合指标</small></div>
     </div>
 
     <div class="grid-2 backtest-split" style="margin-top:18px">
       <div class="card card-pad">
-        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 分规则指标</h3><span class="soft-pill">R001—R005</span></div>
+        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 分规则指标<HelpTip text="按 R001–R005 拆分的精确率、召回率与 F1，用来定位哪条规则偏误报或偏漏报。" /></h3><span class="soft-pill">R001—R005</span></div>
         <EChart :option="ruleOption" height="300px" />
       </div>
       <div class="card card-pad">
@@ -51,10 +51,20 @@
           <el-table-column label="规则" min-width="130">
             <template #default="{ row }"><b class="rule-name">{{ row.ruleCode }}</b><span class="rule-sub">{{ row.ruleName }}</span></template>
           </el-table-column>
-          <el-table-column label="标签" width="64" align="center" prop="labels" />
-          <el-table-column label="命中" width="64" align="center" prop="detected" />
-          <el-table-column label="P" width="70" align="center"><template #default="{ row }">{{ pct(row.precision) }}</template></el-table-column>
-          <el-table-column label="R" width="70" align="center"><template #default="{ row }">{{ pct(row.recall) }}</template></el-table-column>
+          <el-table-column label="标签" width="64" align="center" prop="labels">
+            <template #header>标签<HelpTip text="该规则对应的真值标签数，是计算召回率的分母。" /></template>
+          </el-table-column>
+          <el-table-column label="命中" width="64" align="center" prop="detected">
+            <template #header>命中<HelpTip text="该规则实际命中的线索数；标签少而命中多，说明可能存在误报。" /></template>
+          </el-table-column>
+          <el-table-column label="P" width="70" align="center">
+            <template #header>P<HelpTip text="Precision 精确率 = TP ÷ (TP + FP)，越高误报越少。" /></template>
+            <template #default="{ row }">{{ pct(row.precision) }}</template>
+          </el-table-column>
+          <el-table-column label="R" width="70" align="center">
+            <template #header>R<HelpTip text="Recall 召回率 = TP ÷ (TP + FN)，越高漏报越少。" /></template>
+            <template #default="{ row }">{{ pct(row.recall) }}</template>
+          </el-table-column>
           <el-table-column label="F1" width="70" align="center"><template #default="{ row }"><b>{{ pct(row.f1) }}</b></template></el-table-column>
         </el-table>
       </div>
@@ -70,6 +80,7 @@
           <template #default="{ row }">{{ row.startDate }} 至 {{ row.endDate }}</template>
         </el-table-column>
         <el-table-column label="标签 / 命中" width="120" align="center">
+          <template #header>标签 / 命中<HelpTip text="该次回测覆盖的真值标签数与规则命中数，点击行可载入当时的指标。" /></template>
           <template #default="{ row }">{{ row.totalLabels }} / {{ row.detectedCount }}</template>
         </el-table-column>
         <el-table-column label="TP / FP / FN" width="120" align="center">
@@ -99,7 +110,9 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { DataAnalysis, InfoFilled, Refresh, VideoPlay } from '@element-plus/icons-vue'
 import api from '../api'
+import { can } from '../store'
 import EChart from '../components/EChart.vue'
+import HelpTip from '../components/HelpTip.vue'
 
 const loading = ref(false)
 const running = ref(false)

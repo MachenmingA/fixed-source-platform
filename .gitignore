@@ -3,6 +3,8 @@ backend/data/
 backend/uploads/
 frontend/node_modules/
 frontend/dist/
+jev/node_modules/
+jev/test-results/
 frontend/ui-*.mjs
 *.log
 .idea/

@@ -122,7 +122,7 @@ import EnterpriseEditDialog from '../components/EnterpriseEditDialog.vue'
 import { riskMeta } from '../utils/labels'
 import { productionMeta } from '../utils/dicts'
 import { BEIJING_DISTRICT_NAMES } from '../utils/beijingMap'
-import { hasRole } from '../store'
+import { can } from '../store'
 
 const router = useRouter()
 const route = useRoute()
@@ -164,7 +164,7 @@ function rowClass({ row }) {
 }
 
 function ensureMaintainer() {
-  if (hasRole('reviewer', 'admin')) return true
+  if (can('enterprise:edit')) return true
   ElMessage.warning('当前账号只读，请使用审核人员或管理员账号维护企业台账')
   return false
 }

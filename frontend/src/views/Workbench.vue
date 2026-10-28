@@ -1,0 +1,254 @@
+<template>
+  <div class="workbench">
+    <header class="wb-head">
+      <div>
+        <div class="eyebrow">TODAY · {{ todayText }}</div>
+        <h1>今日工作台</h1>
+        <p>
+          {{ data.userName || '当前用户' }} · {{ data.roleLabel || '—' }}，下面只显示你这个角色需要推进的任务模块。
+        </p>
+      </div>
+      <div class="wb-actions">
+        <el-button v-if="can('dashboard:view')" @click="router.push('/dashboard')">
+          <el-icon><DataLine /></el-icon> 监管大屏
+        </el-button>
+        <el-button :loading="loading" @click="load">
+          <el-icon><Refresh /></el-icon> 刷新
+        </el-button>
+      </div>
+    </header>
+
+    <el-skeleton v-if="loading && !data.modules" :rows="8" animated />
+
+    <template v-else>
+      <div v-if="nextModule" class="next-banner">
+        <span class="banner-kicker">建议先处理</span>
+        <b>{{ nextModule.title }}</b>
+        <span class="banner-count">{{ nextModule.count }} {{ unitOf(nextModule) }}</span>
+        <span class="banner-desc">{{ nextModule.desc }}</span>
+        <el-button type="primary" size="small" @click="go(nextModule.path)">
+          {{ nextModule.actionLabel }}
+          <el-icon><ArrowRight /></el-icon>
+        </el-button>
+      </div>
+
+      <section v-if="data.role !== 'inspector'" class="pipeline">
+        <div
+          v-for="(step, index) in data.pipeline"
+          :key="step.key"
+          class="pipe-step"
+          :class="step.tone"
+          @click="go(step.path)"
+        >
+          <div class="pipe-top">
+            <span class="pipe-index">{{ index + 1 }}</span>
+            <span class="pipe-label">{{ step.label }}</span>
+          </div>
+          <div class="pipe-count">{{ step.count }}</div>
+          <div class="pipe-hint">{{ step.hint }}</div>
+        </div>
+      </section>
+
+      <section class="kpis">
+        <div v-for="kpi in data.kpis" :key="kpi.label" class="kpi" :class="kpi.tone">
+          <div class="kpi-label">{{ kpi.label }}</div>
+          <div class="kpi-value">{{ kpi.value }} <span>{{ kpi.unit }}</span></div>
+          <div class="kpi-hint">{{ kpi.hint }}</div>
+        </div>
+      </section>
+
+      <section class="module-grid">
+        <div v-for="mod in data.modules" :key="mod.key" class="module-card">
+          <div class="module-head">
+            <div>
+              <h3>{{ mod.title }}</h3>
+              <p>{{ mod.desc }}</p>
+            </div>
+            <span class="module-count" :class="{ empty: !mod.count }">{{ mod.count }}</span>
+          </div>
+
+          <div v-if="mod.items.length" class="module-list">
+            <button
+              v-for="item in mod.items"
+              :key="item.id"
+              type="button"
+              class="module-item"
+              @click="go(item.path)"
+            >
+              <span class="item-main">
+                <b>{{ item.title }}</b>
+                <em>{{ item.subtitle }}</em>
+              </span>
+              <span class="item-side">
+                <el-tag size="small" effect="plain" :type="tagType(item.tagTone)">{{ item.tag }}</el-tag>
+                <em>{{ item.meta }}</em>
+              </span>
+            </button>
+          </div>
+          <div v-else class="module-empty">当前没有待处理事项</div>
+
+          <div class="module-foot">
+            <el-button link type="primary" @click="go(mod.path)">
+              {{ mod.actionLabel }}
+              <el-icon><ArrowRight /></el-icon>
+            </el-button>
+          </div>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { ArrowRight, DataLine, Refresh } from '@element-plus/icons-vue'
+import api from '../api'
+import { can } from '../store'
+
+const router = useRouter()
+const loading = ref(false)
+const data = ref({ pipeline: [], kpis: [], modules: [] })
+
+const todayText = computed(() => {
+  const date = data.value.date ? new Date(`${data.value.date}T00:00:00`) : new Date()
+  const week = ['日', '一', '二', '三', '四', '五', '六'][date.getDay()]
+  return `${date.getFullYear()} / ${String(date.getMonth() + 1).padStart(2, '0')} / ${String(date.getDate()).padStart(2, '0')} 周${week}`
+})
+
+const nextModule = computed(() =>
+  (data.value.modules || []).find((mod) => Number(mod.count) > 0) || null
+)
+
+function unitOf(mod) {
+  const units = {
+    'high-risk': '家',
+    'review-events': '件',
+    'pending-tasks': '件',
+    'feedback-tasks': '件',
+    'overdue-tasks': '件',
+    'mobile-new': '件',
+    'mobile-doing': '件',
+    'mobile-feedback': '件',
+    'collect-issues': '个',
+    'dispatch-issues': '个',
+    'quality-issues': '条',
+    'ai-pending': '条'
+  }
+  return units[mod.key] || '项'
+}
+
+function tagType(tone) {
+  return { red: 'danger', amber: 'warning', navy: 'primary', teal: 'success' }[tone] || 'info'
+}
+
+function go(path) {
+  if (path) router.push(path)
+}
+
+async function load() {
+  loading.value = true
+  try {
+    const { data: payload } = await api.get('/workbench')
+    data.value = payload
+  } catch (error) {
+    ElMessage.error('工作台数据加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.workbench { display: flex; flex-direction: column; gap: 16px; }
+.wb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.eyebrow { font-size: 10px; letter-spacing: 1.2px; color: #7d8da2; }
+.wb-head h1 { margin: 4px 0 6px; font-size: 24px; color: var(--ink); letter-spacing: 0.3px; }
+.wb-head p { margin: 0; font-size: 12px; color: #6b7f92; }
+.wb-actions { display: flex; gap: 8px; }
+
+.next-banner {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 12px 16px; border: 1px solid #f0ddb8; border-radius: 12px;
+  background: linear-gradient(90deg, #fffaf0, #fff); color: #7a5b16;
+}
+.banner-kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.8px; padding: 3px 7px; border-radius: 6px; background: #fdf0d5; color: #9a6a12; }
+.next-banner b { font-size: 15px; color: #5e4210; }
+.banner-count { font-size: 12px; font-weight: 700; color: #9a6a12; }
+.banner-desc { font-size: 11px; color: #94764a; flex: 1; min-width: 180px; }
+
+.pipeline { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
+.pipe-step {
+  position: relative; padding: 10px 11px; border-radius: 11px; background: #fff;
+  border: 1px solid var(--line); cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease;
+  min-width: 0;
+}
+.pipe-step:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(21, 52, 74, 0.08); }
+.pipe-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pipe-index {
+  width: 17px; height: 17px; flex: 0 0 17px; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 9px; font-weight: 700;
+  background: #eef3f7; color: #6b7f92;
+}
+.pipe-label { font-size: 10px; color: #5c7286; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pipe-count { margin-top: 6px; font-size: 21px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+.pipe-hint { margin-top: 2px; font-size: 9px; color: #8a99ad; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pipe-step.ok { border-color: #d6ece4; background: #f7fdfa; }
+.pipe-step.ok .pipe-count { color: #1f7a5c; }
+.pipe-step.warn { border-color: #f3e3bf; background: #fffdf7; }
+.pipe-step.warn .pipe-count { color: #a87512; }
+.pipe-step.alert { border-color: #f1d3cf; background: #fff9f8; }
+.pipe-step.alert .pipe-count { color: #b2413a; }
+.pipe-step.idle .pipe-count { color: #7d8da2; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; }
+.kpi-label { font-size: 10px; color: #7d8da2; }
+.kpi-value { margin-top: 5px; font-size: 25px; font-weight: 800; color: var(--ink); line-height: 1.1; }
+.kpi-value span { font-size: 10px; font-weight: 500; color: #8a99ad; }
+.kpi-hint { margin-top: 3px; font-size: 9px; color: #8a99ad; }
+.kpi.red .kpi-value { color: #b2413a; }
+.kpi.amber .kpi-value { color: #a87512; }
+.kpi.teal .kpi-value { color: #168779; }
+.kpi.navy .kpi-value { color: #2f5f8a; }
+
+.module-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.module-card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; }
+.module-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.module-head h3 { margin: 0; font-size: 14px; color: var(--ink); }
+.module-head p { margin: 4px 0 0; font-size: 10px; color: #8a99ad; line-height: 1.6; }
+.module-count { flex: 0 0 auto; min-width: 30px; height: 26px; padding: 0 9px; border-radius: 8px; background: #fdf0d5; color: #9a6a12; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.module-count.empty { background: #eef3f7; color: #8a99ad; }
+.module-list { margin-top: 10px; display: flex; flex-direction: column; }
+.module-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 0; border: none; border-top: 1px dashed #eef3f6; background: none;
+  text-align: left; cursor: pointer; font: inherit;
+}
+.module-item:first-child { border-top: none; }
+.module-item:hover .item-main b { color: #168779; }
+.item-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item-main b { font-size: 12px; color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.item-main em { font-style: normal; font-size: 10px; color: #8a99ad; }
+.item-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: 0 0 auto; max-width: 190px; }
+.item-side em { font-style: normal; font-size: 9px; color: #9aa8b7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.module-empty { margin-top: 12px; padding: 16px 0; text-align: center; font-size: 11px; color: #9aa8b7; background: #fafcfd; border-radius: 8px; }
+.module-foot { margin-top: auto; padding-top: 10px; display: flex; justify-content: flex-end; }
+
+@media (max-width: 1280px) {
+  .pipeline { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .kpis, .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .item-main b { max-width: 180px; }
+}
+@media (max-width: 600px) {
+  .kpis, .module-grid, .pipeline { grid-template-columns: 1fr; }
+  .wb-actions { width: 100%; }
+  .item-main b { max-width: 150px; }
+}
+</style>

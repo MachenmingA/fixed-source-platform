@@ -7,7 +7,7 @@
       </div>
       <div class="page-actions">
         <div class="soft-pill green">{{ events.length }} 个事件</div>
-        <el-button type="primary" @click="openManual"><el-icon><CirclePlus /></el-icon> 手工新增线索</el-button>
+        <el-button v-if="can('event:assess')" type="primary" @click="openManual"><el-icon><CirclePlus /></el-icon> 手工新增线索</el-button>
         <router-link to="/reports"><el-button><el-icon><Document /></el-icon> 报告库</el-button></router-link>
         <el-button :disabled="selectedEvents.length < 2" @click="mergeSelected">
           合并选中{{ selectedEvents.length ? ` (${selectedEvents.length})` : '' }}
@@ -38,6 +38,7 @@
           <el-option label="P2 关注" value="P2" />
           <el-option label="P3 常规" value="P3" />
         </el-select>
+        <HelpTip text="P1/P2/P3 是事件处置排序，综合最高严重度、可信度和企业风险计算；P1 表示需要优先处置。" />
         <el-input v-if="filters.enterpriseId" :model-value="filters.enterpriseId" disabled style="width:150px" />
         <el-button type="primary" @click="load">查询</el-button>
         <div class="grow"></div>
@@ -52,6 +53,10 @@
           <template #default="{ row }"><span class="event-no">{{ row.eventNo }}</span></template>
         </el-table-column>
         <el-table-column label="事件" min-width="250">
+          <template #header>
+            事件
+            <HelpTip text="同一企业、排口、污染物在相邻时段的多条线索聚合结果，是研判、派单和关闭的对象。左侧 P1/P2/P3 为处置排序；右侧「严重度」只反映单条线索的规则等级。" />
+          </template>
           <template #default="{ row }">
             <div class="event-cell">
               <div class="priority-mark" :class="row.priority?.toLowerCase()">{{ row.priority }}</div>
@@ -63,12 +68,14 @@
           </template>
         </el-table-column>
         <el-table-column label="状态" width="92">
+          <template #header>状态 <HelpTip text="事件状态：待复核 → 已确认 → 已下发 → 执行中 → 已反馈 → 已关闭，与线索状态分开维护。" /></template>
           <template #default="{ row }"><el-tag :type="statusMeta(row.status).type" size="small">{{ statusMeta(row.status).label }}</el-tag></template>
         </el-table-column>
         <el-table-column label="严重度" width="80">
           <template #default="{ row }"><el-tag :type="severityMeta(row.maxSeverity).type" size="small" effect="plain">{{ severityMeta(row.maxSeverity).label }}</el-tag></template>
         </el-table-column>
         <el-table-column label="可信度" width="136">
+          <template #header>可信度 <HelpTip text="0–100 分，由证据完整度、规则命中强度、AI 引用覆盖和历史命中综合计算，越高越值得优先核实。" /></template>
           <template #default="{ row }">
             <div class="cred-bar">
               <el-progress :percentage="row.credibility || 0" :show-text="false" :stroke-width="6" :color="credColor(row.credibility)" />
@@ -102,7 +109,7 @@
           <p>{{ detail.event.enterpriseName }} · {{ detail.event.pointName }} · {{ detail.event.pollutantName }}</p>
           <div class="drawer-meta">
             <span><b>时间</b>{{ detail.event.startTime }} 至 {{ detail.event.endTime }}</span>
-            <span><b>可信度</b>{{ detail.event.credibility }}</span>
+            <span><b>可信度<HelpTip text="事件级可信度，0–100 分，越高越值得优先核实；单条线索的可信度见下方「触发证据」。" /></b>{{ detail.event.credibility }}</span>
             <span><b>关联线索</b>{{ detail.event.clueCount }} 条</span>
             <span><b>标准</b>{{ detail.event.standardRef }}</span>
           </div>
@@ -110,11 +117,12 @@
 
         <div class="section">
           <div class="section-head">
-            <h3>证据链与 AI 辅助研判</h3>
+            <h3>证据链与 AI 辅助研判 <HelpTip text="证据链是规则命中的原始小时值、时间范围和辅助字段，可追溯到采集批次；下方按线索逐条列出。" /></h3>
             <div class="section-actions">
               <span class="muted tiny">AI 结论仅作辅助，不替代人工判断</span>
               <el-button v-if="canSplit" size="small" :disabled="!splitSelected.length" @click="splitSelectedClues">
                 拆分选中{{ splitSelected.length ? ` (${splitSelected.length})` : '' }}
+                <span @click.stop><HelpTip text="把误聚合的线索拆到新事件，避免研判口径混乱；拆分后可在列表中选中两个事件再合并。" /></span>
               </el-button>
             </div>
           </div>
@@ -124,15 +132,42 @@
               <div class="clue-title">
                 <el-tag :type="severityMeta(clue.severity).type" size="small">{{ clue.ruleCode }} {{ clue.ruleName }}</el-tag>
                 <el-tag :type="statusMeta(clue.status).type" size="small" effect="plain">{{ statusMeta(clue.status).label }}</el-tag>
+                <el-tag
+                  v-if="clue.ai?.content?.jev?.risk"
+                  size="small"
+                  effect="plain"
+                  :type="clue.ai.content.jev.routing === 'auto' ? 'success' : 'warning'"
+                >
+                  JEV {{ jevPct(clue.ai.content.jev.risk.probability) }}% ·
+                  {{ clue.ai.content.jev.routing === 'auto' ? '可自动流转' : '建议复核' }}
+                </el-tag>
                 <span v-if="clue.source === 'MANUAL'" class="manual-badge"><el-icon><EditPen /></el-icon> 人工标记</span>
                 <span class="clue-time">{{ clue.startTime }} — {{ clue.endTime }}</span>
               </div>
               <div class="clue-actions">
                 <el-checkbox v-if="canSplit" :model-value="splitSelected.includes(clue.id)" class="split-check" @change="toggleSplit(clue.id)">拆出</el-checkbox>
-                <el-button v-if="canConfirm(clue)" size="small" type="primary" plain @click="confirmClue(clue)">确认线索</el-button>
-                <el-button v-if="canCreateTask(clue)" size="small" type="primary" @click="createTask(clue)">生成任务</el-button>
-                <el-button v-if="taskForClue(clue)?.status === 'PENDING_DISPATCH'" size="small" type="success" @click="dispatchTask(taskForClue(clue))">下发</el-button>
-                <el-button v-if="!clue.ai" size="small" @click="runAi(clue)">生成 AI 研判</el-button>
+                <el-button
+                  size="small"
+                  type="warning"
+                  plain
+                  :loading="jevRunning.includes(clue.id)"
+                  @click="runJev(clue)"
+                >
+                  辅助判断
+                  <span @click.stop><HelpTip text="调用 JEV 判断这条线索是否值得现场核查，给出成立概率、推荐处置和风险等级，同时刷新 AI 法规研判。结果只作辅助，确认或撤销仍由审核人决定。" /></span>
+                </el-button>
+                <el-button v-if="canConfirm(clue)" size="small" type="primary" plain @click="confirmClue(clue)">
+                  确认线索
+                  <span @click.stop><HelpTip text="审核人员认定线索有效并进入处置流程，是生成核查任务前的必经步骤。" /></span>
+                </el-button>
+                <el-button v-if="canCreateTask(clue)" size="small" type="primary" @click="createTask(clue)">
+                  生成任务
+                  <span @click.stop><HelpTip text="为该线索生成一条核查任务并写入下发队列（outbox），随后可下发到移动端。" /></span>
+                </el-button>
+                <el-button v-if="can('task:manage') && taskForClue(clue)?.status === 'PENDING_DISPATCH'" size="small" type="success" @click="dispatchTask(taskForClue(clue))">
+                  下发
+                  <span @click.stop><HelpTip text="把任务推送到移动 H5 / Android 现场端；先写入 outbox 再推送，失败会自动重试。" /></span>
+                </el-button>
               </div>
             </div>
 
@@ -140,7 +175,10 @@
               <div class="evidence-box">
                 <div class="label">触发证据</div>
                 <div class="metric-row">
-                  <span>触发值 <b>{{ fmtNum(clue.triggerValue) }}</b></span>
+                  <span>
+                    触发值 <HelpTip text="触发值是规则比较的实测值；阈值是比较基准，标准限值来自排放标准，用于判断是否超标。" />
+                    <b>{{ fmtNum(clue.triggerValue) }}</b>
+                  </span>
                   <span>阈值 <b>{{ fmtNum(clue.thresholdValue) }}</b></span>
                   <span>可信度 <b>{{ clue.credibility }}</b></span>
                 </div>
@@ -150,15 +188,20 @@
               </div>
               <div class="ai-box" :class="{ refusal: clue.ai?.refusal }">
                 <div class="label">
-                  AI 辅助研判
+                  <span>AI 辅助研判 <HelpTip text="检索法规条款并生成解释、核查建议和不确定性；只作辅助，不替代人工确认。" /></span>
                   <span v-if="clue.ai" class="ai-model">{{ clue.ai.model }} · {{ clue.ai.promptVersion }}</span>
                 </div>
                 <template v-if="clue.ai">
                   <div v-if="clue.ai.refusal" class="refusal-banner">
                     <el-icon><CircleClose /></el-icon>
-                    未检索到可引用条款，AI 已拒答；请人工补充依据后再研判。
+                    <span>未检索到可引用条款，AI 已拒答；请人工补充依据后再研判。</span>
+                    <HelpTip text="拒答：知识库没有检索到对应法规条款时不生成确定结论，需人工补充依据后再研判。" />
                   </div>
                   <p class="ai-summary">{{ clue.ai.content?.explanation }}</p>
+                  <JevResult v-if="clue.ai.content?.jev" :jev="clue.ai.content.jev" :fresh="jevFresh === clue.id" />
+                  <div v-if="(clue.ai.citations || []).length" class="suggest-title" style="margin-top:9px">
+                    引用条款 <HelpTip text="AI 结论所依据的法规条款与原文摘录；没有可引用条款时会标记为拒答并降低可信度。" />
+                  </div>
                   <div class="ai-citations">
                     <div v-for="c in clue.ai.citations" :key="c.id" class="citation">
                       <div class="citation-head">
@@ -169,10 +212,13 @@
                     </div>
                   </div>
                   <div v-if="(clue.ai.content?.suggestions || []).length" class="suggestions">
-                    <div class="suggest-title">建议核查</div>
+                    <div class="suggest-title">建议核查 <HelpTip text="AI 给出的现场核查步骤，供派单和取证参考；需结合现场实际情况判断。" /></div>
                     <ul><li v-for="s in clue.ai.content.suggestions" :key="s">{{ s }}</li></ul>
                   </div>
-                  <div class="uncertainty">{{ clue.ai.content?.uncertainty }}</div>
+                  <div class="uncertainty">
+                    <span>不确定性 <HelpTip text="模型对本次结论不确定的部分，提示人工重点核实，不代表结论无效。" /></span>
+                    {{ clue.ai.content?.uncertainty }}
+                  </div>
                   <div class="ai-foot">
                     <span>置信度 {{ Math.round((clue.ai.confidence || 0) * 100) }}%</span>
                     <span v-if="clue.ai.refusal" class="red">无依据拒答</span>
@@ -195,7 +241,7 @@
               <span>{{ task.assignee }} · {{ statusMeta(task.status).label }}</span>
             </div>
             <div class="task-strip-actions">
-              <el-button v-if="task.status === 'PENDING_DISPATCH'" size="small" type="success" @click="dispatchTask(task)">下发</el-button>
+              <el-button v-if="can('task:manage') && task.status === 'PENDING_DISPATCH'" size="small" type="success" @click="dispatchTask(task)">下发</el-button>
               <el-button size="small" @click="router.push('/tasks')">去任务中心</el-button>
             </div>
           </div>
@@ -253,7 +299,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowRight, CircleCheck, CircleClose, CirclePlus, Clock, Document, EditPen, Flag, InfoFilled, Loading, MagicStick, Refresh, Search, Warning } from '@element-plus/icons-vue'
 import api from '../api'
-import { hasRole } from '../store'
+import HelpTip from '../components/HelpTip.vue'
+import JevResult from '../components/JevResult.vue'
+import { can } from '../store'
 import { fmtNum, priorityMeta, severityMeta, statusMeta } from '../utils/labels'
 
 const route = useRoute()
@@ -276,7 +324,9 @@ const filters = reactive({
 })
 const selectedEvents = ref([])
 const splitSelected = ref([])
-const canSplit = computed(() => hasRole('reviewer') && (detail.value?.clues?.length || 0) > 1)
+const jevRunning = ref([])
+const jevFresh = ref(null)
+const canSplit = computed(() => can('event:review') && (detail.value?.clues?.length || 0) > 1)
 
 const enterprises = ref([])
 const manualVisible = ref(false)
@@ -308,11 +358,11 @@ function credColor(value) {
 }
 
 function canConfirm(clue) {
-  return hasRole('reviewer') && clue.status === 'PENDING'
+  return can('event:review') && clue.status === 'PENDING'
 }
 
 function canCreateTask(clue) {
-  return hasRole('reviewer') && clue.status === 'CONFIRMED' && !taskForClue(clue)
+  return can('task:manage') && clue.status === 'CONFIRMED' && !taskForClue(clue)
 }
 
 function taskForClue(clue) {
@@ -374,12 +424,8 @@ async function generateReport() {
   window.open(`/reports/${data.id}`, '_blank')
 }
 
-async function openEvent(row) {
-  drawer.value = true
-  detail.value = null
-  splitSelected.value = []
-  const { data } = await api.get(`/events/${row.id}`)
-  detail.value = data
+function openEvent(row) {
+  router.push(`/events/${row.id}`)
 }
 
 async function refreshDetail() {
@@ -407,10 +453,33 @@ async function dispatchTask(task) {
   await refreshDetail()
 }
 
-async function runAi(clue) {
-  await api.post(`/clues/${clue.id}/ai-assessment`)
-  ElMessage.success('AI 研判已生成')
-  await refreshDetail()
+async function runJev(clue) {
+  if (jevRunning.value.includes(clue.id)) return
+  jevRunning.value = [...jevRunning.value, clue.id]
+  try {
+    const { data } = await api.post(`/clues/${clue.id}/ai-assessment`)
+    const jev = data.assessment?.jev
+    if (jev?.engine === 'unavailable') {
+      ElMessage.warning('辅助判断已执行，但 JEV 不可用，已跳过量化判断')
+    } else {
+      ElMessage.success(
+        `辅助判断完成：成立概率 ${jevPct(jev?.risk?.probability)}% · ${jev?.routing === 'auto' ? '可自动流转' : '建议人工复核'}`
+      )
+    }
+    await refreshDetail()
+    jevFresh.value = clue.id
+    window.setTimeout(() => {
+      if (jevFresh.value === clue.id) jevFresh.value = null
+    }, 2600)
+  } catch (error) {
+    ElMessage.error('辅助判断失败，请稍后重试')
+  } finally {
+    jevRunning.value = jevRunning.value.filter((id) => id !== clue.id)
+  }
+}
+
+function jevPct(value) {
+  return Math.round((Number(value) || 0) * 100)
 }
 
 function pad2(n) {
@@ -505,15 +574,7 @@ watch(() => [filters.status, filters.priority], load)
 onMounted(async () => {
   await Promise.all([load(), loadEnterprises()])
   if (route.query.id) {
-    const row = events.value.find((e) => String(e.id) === String(route.query.id))
-    if (row) openEvent(row)
-    else {
-      try {
-        drawer.value = true
-        const { data } = await api.get(`/events/${route.query.id}`)
-        detail.value = data
-      } catch { drawer.value = false }
-    }
+    router.replace(`/events/${route.query.id}`)
   }
 })
 </script>

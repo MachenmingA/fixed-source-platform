@@ -13,16 +13,19 @@ import java.nio.file.Paths;
 public class WebConfig implements WebMvcConfigurer {
 
     private final AuthInterceptor authInterceptor;
+    private final PermissionInterceptor permissionInterceptor;
     @Value("${app.upload-dir:./uploads}")
     private String uploadDir;
 
-    public WebConfig(AuthInterceptor authInterceptor) {
+    public WebConfig(AuthInterceptor authInterceptor, PermissionInterceptor permissionInterceptor) {
         this.authInterceptor = authInterceptor;
+        this.permissionInterceptor = permissionInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(authInterceptor).addPathPatterns("/api/**");
+        registry.addInterceptor(authInterceptor).addPathPatterns("/api/**").order(0);
+        registry.addInterceptor(permissionInterceptor).addPathPatterns("/api/**").order(1);
     }
 
     @Override

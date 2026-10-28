@@ -11,6 +11,8 @@ spring:
 app:
   upload-dir: ./target/test-uploads
   mock-source-base: http://127.0.0.1:0/mock-source/v1
+  jev:
+    enabled: false
 
 logging:
   level:

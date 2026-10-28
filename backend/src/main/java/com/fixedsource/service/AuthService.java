@@ -1,5 +1,7 @@
 package com.fixedsource.service;
 
+import com.fixedsource.security.Permissions;
+
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -36,6 +38,7 @@ public class AuthService {
         result.put("name", user.name());
         result.put("role", user.role());
         result.put("roleLabel", user.roleLabel());
+        result.put("permissions", Permissions.of(user.role()));
         return result;
     }
 

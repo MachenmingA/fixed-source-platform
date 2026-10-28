@@ -29,11 +29,13 @@ public class AiService {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
+    private final JevService jevService;
     private List<Reg> regulations = List.of();
 
-    public AiService(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+    public AiService(JdbcTemplate jdbc, ObjectMapper objectMapper, JevService jevService) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
+        this.jevService = jevService;
     }
 
     private record Reg(String id, String law, String clause, String title, String effectiveDate, String text,
@@ -165,6 +167,11 @@ public class AiService {
         content.put("citations", citations);
         content.put("refusal", refusal);
 
+        String jevState = buildJevState(c, enterpriseName, pointName, pollutant, pollutantName, ruleCode, ruleName,
+                trigger, threshold, start, end, evidenceValues, citations);
+        Map<String, Object> jev = jevService.assess(jevState);
+        content.put("jev", jev);
+
         double confidence = refusal ? 0.18 : Math.min(0.88, 0.58 + 0.08 * citations.size());
         try {
             String contentJson = objectMapper.writeValueAsString(content);
@@ -174,7 +181,10 @@ public class AiService {
                     VALUES (?,?,?,?,?,?,?)
                     """, clueId, "mock-rag-v1", "p1.0", contentJson, citationsJson, confidence, refusal);
             Integer current = jdbc.queryForObject("SELECT credibility FROM clue WHERE id=?", Integer.class, clueId);
-            int credibility = Math.max(0, Math.min(100, (current == null ? 60 : current) + (refusal ? -12 : 8)));
+            int credibility = current == null ? 60 : current;
+            if (!"DONE".equals(text(c.get("AI_STATUS")))) {
+                credibility = Math.max(0, Math.min(100, credibility + (refusal ? -12 : 8)));
+            }
             String credibilityJson = "{}";
             try {
                 Object raw = c.get("CREDIBILITY_JSON");
@@ -182,6 +192,10 @@ public class AiService {
                         : objectMapper.readValue(String.valueOf(raw), new TypeReference<>() {});
                 cred.put("aiCitationCoverage", refusal ? 0 : 100);
                 cred.put("credibilityAfterAi", credibility);
+                if (jev.get("risk") instanceof Map<?, ?> risk && risk.get("probability") instanceof Number p) {
+                    cred.put("jevRiskProbability", p.doubleValue());
+                }
+                if (jev.get("routing") != null) cred.put("jevRouting", jev.get("routing"));
                 credibilityJson = objectMapper.writeValueAsString(cred);
             } catch (Exception ignored) {
             }
@@ -215,6 +229,38 @@ public class AiService {
         result.remove("contentJson");
         result.remove("citationsJson");
         return result;
+    }
+
+    private String buildJevState(Map<String, Object> c, String enterpriseName, String pointName, String pollutant,
+                                 String pollutantName, String ruleCode, String ruleName, double trigger,
+                                 double threshold, LocalDateTime start, LocalDateTime end,
+                                 List<String> evidenceValues, List<Map<String, Object>> citations) {
+        String unit = text(c.get("UNIT"));
+        StringBuilder sb = new StringBuilder();
+        sb.append("企业：").append(text(enterpriseName)).append("；监测点：").append(text(pointName));
+        String outlet = text(c.get("OUTLETNAME"));
+        if (!outlet.isEmpty()) sb.append("（排口 ").append(outlet).append("）");
+        sb.append("；污染物：").append(text(pollutantName)).append("（").append(text(pollutant)).append("）");
+        sb.append("；规则：").append(text(ruleCode)).append(" ").append(text(ruleName));
+        sb.append("；时段：").append(start.format(FMT)).append(" 至 ").append(end.format(FMT));
+        sb.append("；触发值 ").append(fmt(trigger)).append(unit).append("，阈值 ").append(fmt(threshold)).append(unit);
+        Object limit = c.get("LIMIT_VALUE");
+        if (limit instanceof Number n) sb.append("，标准限值 ").append(fmt(n.doubleValue())).append(unit);
+        String standard = text(c.get("STANDARD_REF"));
+        if (!standard.isEmpty()) sb.append("，标准 ").append(standard);
+        if (!evidenceValues.isEmpty()) sb.append("；证据：").append(String.join("，", evidenceValues));
+        if (!citations.isEmpty()) {
+            sb.append("；已检索法规：");
+            sb.append(citations.stream()
+                    .map(x -> text(x.get("law")) + " " + text(x.get("clause")))
+                    .collect(Collectors.joining("、")));
+        }
+        sb.append("。");
+        return sb.toString();
+    }
+
+    private String text(Object value) {
+        return value == null ? "" : String.valueOf(value);
     }
 
     private List<String> suggestions(String ruleCode) {

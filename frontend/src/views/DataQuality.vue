@@ -29,19 +29,19 @@
     </div>
 
     <div class="stat-grid" style="margin-top:18px">
-      <div class="stat-card"><div class="stat-label">质量问题</div><div class="stat-value">{{ summary.total || 0 }}<small>条</small></div><div class="stat-hint">全部问题记录</div></div>
-      <div class="stat-card"><div class="stat-label">ERROR</div><div class="stat-value" style="color:#dc2626">{{ summary.error || 0 }}<small>条</small></div><div class="stat-hint">缺失 ≥ 6 小时</div></div>
-      <div class="stat-card"><div class="stat-label">WARN</div><div class="stat-value" style="color:#d97706">{{ summary.warn || 0 }}<small>条</small></div><div class="stat-hint">缺失 1—5 小时</div></div>
-      <div class="stat-card"><div class="stat-label">涉及点位</div><div class="stat-value">{{ (summary.byPoint || []).length }}<small>个</small></div><div class="stat-hint">按问题数排序</div></div>
+      <div class="stat-card"><div class="stat-label">质量问题<HelpTip text="当前日期范围内记录的数据质量问题总条数，每条对应某点位、某污染物、某天的一类问题。" /></div><div class="stat-value">{{ summary.total || 0 }}<small>条</small></div><div class="stat-hint">全部问题记录</div></div>
+      <div class="stat-card"><div class="stat-label">ERROR<HelpTip text="严重级别：单日缺失 6 小时及以上，该日数据通常不足以直接用于执法。" /></div><div class="stat-value" style="color:#dc2626">{{ summary.error || 0 }}<small>条</small></div><div class="stat-hint">缺失 ≥ 6 小时</div></div>
+      <div class="stat-card"><div class="stat-label">WARN<HelpTip text="警告级别：单日缺失 1—5 小时，需结合完整率判断数据是否可用于分析。" /></div><div class="stat-value" style="color:#d97706">{{ summary.warn || 0 }}<small>条</small></div><div class="stat-hint">缺失 1—5 小时</div></div>
+      <div class="stat-card"><div class="stat-label">涉及点位<HelpTip text="窗口内出现质量问题的监测点 / 排口数量，按问题条数排序。" /></div><div class="stat-value">{{ (summary.byPoint || []).length }}<small>个</small></div><div class="stat-hint">按问题数排序</div></div>
     </div>
 
     <div class="grid-2" style="margin-top:18px">
       <div class="card card-pad">
-        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 问题点数 Top 10</h3><span class="soft-pill">缺失小时</span></div>
+        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 问题点数 Top 10<HelpTip text="问题最集中的前 10 个监测点，按缺失小时累计排序，可优先排查这些点的采集链路。" /></h3><span class="soft-pill">缺失小时</span></div>
         <EChart :option="pointOption" height="280px" />
       </div>
       <div class="card card-pad">
-        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 问题类型</h3><span class="soft-pill">当前以缺失为主</span></div>
+        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 问题类型<HelpTip text="按问题类型统计占比；当前以 MISSING（数据缺失）为主，恒值、突变尚未单独统计。" /></h3><span class="soft-pill">当前以缺失为主</span></div>
         <EChart :option="typeOption" height="280px" />
       </div>
     </div>
@@ -55,16 +55,22 @@
           <template #default="{ row }"><b class="strong">{{ row.enterpriseName }}</b><div class="sub">{{ row.pointName }}</div></template>
         </el-table-column>
         <el-table-column label="污染物" width="110">
+          <template #header>污染物<HelpTip text="监测的污染物指标；缺失、恒值、突变按污染物分别记录，避免不同污染物的异常互相掩盖。" /></template>
           <template #default="{ row }">{{ row.pollutantName }} <span class="sub">{{ row.pollutantCode }}</span></template>
         </el-table-column>
         <el-table-column label="类型" width="100">
+          <template #header>类型<HelpTip text="问题类型：MISSING 表示该小时没有有效监测数据，需结合采集批次定位原因。" /></template>
           <template #default="{ row }"><el-tag size="small" type="warning" effect="plain">{{ row.issueType }}</el-tag></template>
         </el-table-column>
         <el-table-column label="级别" width="90">
+          <template #header>级别<HelpTip text="ERROR 为单日缺失 ≥6 小时，WARN 为缺失 1—5 小时。" /></template>
           <template #default="{ row }"><el-tag size="small" :type="row.severity === 'ERROR' ? 'danger' : 'warning'">{{ row.severity }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="说明" min-width="260" prop="detail" show-overflow-tooltip />
+        <el-table-column label="说明" min-width="260" prop="detail" show-overflow-tooltip>
+          <template #header>说明<HelpTip text="问题明细，含缺失小时数及涉及的时段，可据此回到原始小时数据核对。" /></template>
+        </el-table-column>
         <el-table-column v-if="showBatch" label="批次" width="190">
+          <template #header>批次<HelpTip text="采集批次：一次按业务日期拉取模拟数据源的执行记录，用于追溯问题数据的来源。" /></template>
           <template #default="{ row }"><span class="mono tiny">{{ row.batchNo }}</span></template>
         </el-table-column>
       </el-table>
@@ -78,6 +84,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { CircleCheck, Download, Refresh } from '@element-plus/icons-vue'
 import api from '../api'
 import EChart from '../components/EChart.vue'
+import HelpTip from '../components/HelpTip.vue'
 
 const loading = ref(false)
 const showBatch = ref(window.innerWidth >= 1440)
