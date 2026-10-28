@@ -55,8 +55,8 @@ class DataHubFlowTest {
         mockMvc.perform(get("/api/data-service/v1/export/ENTERPRISE_MASTER").header("X-Token", datahub))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.datasetCode").value("ENTERPRISE_MASTER"))
-                .andExpect(jsonPath("$.recordCount").value(10))
-                .andExpect(jsonPath("$.records.length()").value(10))
+                .andExpect(jsonPath("$.recordCount").value(30))
+                .andExpect(jsonPath("$.records.length()").value(30))
                 .andExpect(jsonPath("$.records[0].points").isArray());
 
         mockMvc.perform(get("/open-data/v1/catalog"))

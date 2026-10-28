@@ -28,6 +28,7 @@ const routes = [
       { path: 'data-quality', name: 'data-quality', component: () => import('./views/DataQuality.vue'), meta: { permission: 'quality:view' } },
       { path: 'rules', name: 'rules', component: () => import('./views/Rules.vue'), meta: { permission: 'rule:view' } },
       { path: 'backtest', name: 'backtest', component: () => import('./views/Backtest.vue'), meta: { permission: 'backtest:view' } },
+      { path: 'jev-evaluation', name: 'jev-evaluation', component: () => import('./views/JevEvaluation.vue'), meta: { permission: 'jev:evaluate' } },
       { path: 'test-data', name: 'test-data', component: () => import('./views/TestData.vue'), meta: { permission: 'testdata:view' } },
       { path: 'integration', name: 'integration', component: () => import('./views/Integration.vue'), meta: { permission: 'integration:view' } },
       { path: 'data-hub', name: 'data-hub', component: () => import('./views/DataHub.vue'), meta: { permission: 'datahub:view' } },

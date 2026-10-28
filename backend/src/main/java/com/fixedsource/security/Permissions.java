@@ -42,6 +42,8 @@ public final class Permissions {
     public static final String FILE_UPLOAD = "file:upload";
     public static final String DATASOURCE_MANAGE = "datasource:manage";
     public static final String PERMISSION_VIEW = "permission:view";
+    public static final String JEV_EVALUATE = "jev:evaluate";
+    public static final String JEV_TUNE = "jev:tune";
 
     public record Def(String key, String label, String group) {}
 
@@ -77,6 +79,8 @@ public final class Permissions {
             new Def(REPORT_GENERATE, "生成核查报告", "报告"),
             new Def(FILE_UPLOAD, "上传附件", "文件"),
             new Def(DATASOURCE_MANAGE, "维护数据源配置", "系统"),
+            new Def(JEV_EVALUATE, "查看 JEV 评估与校准", "研判"),
+            new Def(JEV_TUNE, "应用 JEV 校准阈值", "研判"),
             new Def(PERMISSION_VIEW, "查看角色权限", "系统")
     );
 
@@ -101,7 +105,7 @@ public final class Permissions {
     private static Map<String, RoleDef> buildRoles() {
         Set<String> analyst = setOf(
                 WORKBENCH_VIEW, DASHBOARD_VIEW, COCKPIT_VIEW, ENTERPRISE_VIEW,
-                EVENT_VIEW, EVENT_ASSESS, TASK_VIEW, MONITORING_VIEW, QUALITY_VIEW,
+                EVENT_VIEW, EVENT_ASSESS, JEV_EVALUATE, TASK_VIEW, MONITORING_VIEW, QUALITY_VIEW,
                 RULE_VIEW, BACKTEST_VIEW, BACKTEST_RUN, TESTDATA_VIEW,
                 COLLECT_VIEW, INTEGRATION_VIEW, DATAHUB_VIEW, REPORT_VIEW, FILE_UPLOAD
         );

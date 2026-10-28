@@ -1,4 +1,5 @@
 import {
+  Aim,
   CircleCheck,
   Connection,
   DataAnalysis,
@@ -46,6 +47,7 @@ export const menuGroups = [
     items: [
       { path: '/rules', label: '规则配置', icon: Setting, desc: '启停和编辑 R001–R005 规则', perm: 'rule:view' },
       { path: '/backtest', label: '规则回测', icon: TrendCharts, desc: '用注入标签验证规则准确率', perm: 'backtest:view' },
+      { path: '/jev-evaluation', label: 'JEV 评估', icon: Aim, desc: '用人工确认和现场反馈校准概率与阈值', perm: 'jev:evaluate' },
       { path: '/test-data', label: '测试数据', icon: DataAnalysis, desc: '查看异常注入标签并导出', perm: 'testdata:view' }
     ]
   },

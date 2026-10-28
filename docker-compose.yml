@@ -44,8 +44,8 @@ services:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/8080' || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 20
-      start_period: 30s
+      retries: 40
+      start_period: 240s
     restart: unless-stopped
 
   frontend:

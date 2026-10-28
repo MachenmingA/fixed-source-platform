@@ -30,6 +30,7 @@ public class JevService {
     private final boolean enabled;
     private final String engine;
     private final double threshold;
+    private final JevSettings settings;
 
     @Autowired
     public JevService(RestClient.Builder builder, ObjectMapper objectMapper,
@@ -37,16 +38,23 @@ public class JevService {
                       @Value("${app.jev.base-url:http://127.0.0.1:5178}") String baseUrl,
                       @Value("${app.jev.engine:auto}") String engine,
                       @Value("${app.jev.threshold:0.8}") double threshold,
-                      @Value("${app.jev.timeout-ms:10000}") int timeoutMs) {
-        this(buildClient(builder, baseUrl, timeoutMs), objectMapper, enabled, engine, threshold);
+                      @Value("${app.jev.timeout-ms:10000}") int timeoutMs,
+                      JevSettings settings) {
+        this(buildClient(builder, baseUrl, timeoutMs), objectMapper, enabled, engine, threshold, settings);
     }
 
     public JevService(RestClient client, ObjectMapper objectMapper, boolean enabled, String engine, double threshold) {
+        this(client, objectMapper, enabled, engine, threshold, null);
+    }
+
+    public JevService(RestClient client, ObjectMapper objectMapper, boolean enabled, String engine,
+                      double threshold, JevSettings settings) {
         this.client = client;
         this.objectMapper = objectMapper;
         this.enabled = enabled;
         this.engine = engine;
         this.threshold = threshold;
+        this.settings = settings;
     }
 
     private static RestClient buildClient(RestClient.Builder builder, String baseUrl, int timeoutMs) {
@@ -57,12 +65,18 @@ public class JevService {
     }
 
     public Map<String, Object> assess(String state) {
+        return assess(state, null);
+    }
+
+    public Map<String, Object> assess(String state, String engineOverride) {
         if (!enabled) return unavailable("JEV 未启用");
         try {
+            String effectiveEngine = engineOverride == null || engineOverride.isBlank() ? engine : engineOverride;
+            double effectiveThreshold = settings == null ? threshold : settings.threshold();
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("state", state);
-            body.put("engine", engine);
-            body.put("threshold", threshold);
+            body.put("engine", effectiveEngine);
+            body.put("threshold", effectiveThreshold);
             body.put("questions", questions());
 
             String raw = client.post()
@@ -83,7 +97,7 @@ public class JevService {
         questions.add(Map.of(
                 "id", "q_risk",
                 "type", "noul",
-                "prompt", "该线索构成需要现场核查的疑似超标或监测异常行为"
+                "prompt", "规则触发值超过阈值、标准限值，污染物监测点有证据，线索是否存在异常并需要现场核查"
         ));
         questions.add(Map.of(
                 "id", "q_action",

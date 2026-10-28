@@ -75,6 +75,8 @@ public class PermissionInterceptor implements HandlerInterceptor {
 
             rule("GET", "/api/reports/**", Permissions.REPORT_VIEW),
             rule("POST", "/api/files", Permissions.FILE_UPLOAD),
+            rule("GET", "/api/jev/evaluation", Permissions.JEV_EVALUATE),
+            rule("POST", "/api/jev/evaluation/apply", Permissions.JEV_TUNE),
             rule("GET", "/api/permissions", Permissions.PERMISSION_VIEW)
     );
 

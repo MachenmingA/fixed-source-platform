@@ -13,6 +13,8 @@ app:
   mock-source-base: http://127.0.0.1:0/mock-source/v1
   jev:
     enabled: false
+  demo:
+    history-days: 7
 
 logging:
   level:

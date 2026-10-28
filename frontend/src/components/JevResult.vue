@@ -35,6 +35,16 @@
       </span>
     </div>
 
+    <div v-if="jev.historyCases?.length" class="jev-line">
+      <span class="jev-label">参考案例</span>
+      <el-tooltip placement="top" popper-class="help-tip-popper">
+        <template #content>
+          <div v-for="item in jev.historyCases" :key="item.id" class="case-tip">{{ item.summary }}</div>
+        </template>
+        <span class="jev-case-link">{{ jev.historyCases.length }} 条已确认/撤销案例</span>
+      </el-tooltip>
+    </div>
+
     <div v-if="jev.fellBack" class="jev-warn">
       {{ jev.fallbackReason || 'JEV 已降级为本地引擎' }}
     </div>
@@ -77,6 +87,8 @@ function pct(value) {
 .jev-line b { font-size: 11px; color: #1f4e3f; }
 .jev-conf { font-size: 9px; color: #8a99ad; }
 .jev-review { font-size: 9px; color: #b7791f; }
+.jev-case-link { font-size: 10px; color: #168779; cursor: help; text-decoration: underline dotted; }
+.case-tip { margin-bottom: 4px; }
 .jev-warn { margin-top: 7px; font-size: 9px; color: #b45309; background: #fffbeb; border-radius: 6px; padding: 5px 7px; line-height: 1.6; }
 .jev-note { margin-top: 6px; font-size: 9px; color: #9aa8b7; line-height: 1.6; }
 .jev-card.fresh { animation: jevGlow 2.6s ease; }

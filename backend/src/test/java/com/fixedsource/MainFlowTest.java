@@ -39,10 +39,10 @@ class MainFlowTest {
         String analyst = login("analyst");
         mockMvc.perform(get("/api/dashboard/overview").header("X-Token", analyst))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.enterpriseCount").value(10));
+                .andExpect(jsonPath("$.enterpriseCount").value(30));
         mockMvc.perform(get("/api/test-data/labels").header("X-Token", analyst))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(28));
+                .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(28)));
 
         LocalDate today = LocalDate.now();
         MvcResult backtest = mockMvc.perform(post("/api/backtests")

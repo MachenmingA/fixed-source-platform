@@ -167,6 +167,7 @@ const titles = {
   '/data-quality': '数据质量',
   '/rules': '规则配置',
   '/backtest': '规则回测',
+  '/jev-evaluation': 'JEV 评估',
   '/test-data': '测试数据',
   '/integration': '集成对账',
   '/data-hub': '国家数据共享平台',

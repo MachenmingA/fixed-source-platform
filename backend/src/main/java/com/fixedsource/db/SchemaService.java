@@ -436,5 +436,16 @@ public class SchemaService {
         }) {
             jdbc.execute(ddl);
         }
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS app_setting (
+                    setting_key VARCHAR(64) PRIMARY KEY,
+                    setting_value VARCHAR(256),
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """);
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_clue_time ON clue(start_time)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_clue_event ON clue(event_id)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_event_time ON abnormal_event(start_time)");
+        jdbc.execute("CREATE INDEX IF NOT EXISTS idx_task_status_due ON inspection_task(status, due_at)");
     }
 }

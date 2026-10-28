@@ -63,14 +63,18 @@ public class AiService {
     }
 
     public int assessNewClues(LocalDate date) {
+        return assessNewClues(date, null);
+    }
+
+    public int assessNewClues(LocalDate date, String engine) {
         List<Long> ids = jdbc.queryForList("""
-                SELECT id FROM clue WHERE start_time >= ? AND start_time < ? AND ai_status='NONE' AND status <> 'REVOKED'
+                SELECT id FROM clue WHERE start_time >= ? AND start_time < ? AND ai_status='NONE'
                 ORDER BY id
                 """, Long.class, Timestamp.valueOf(date.atStartOfDay()), Timestamp.valueOf(date.plusDays(1).atStartOfDay()));
         int done = 0;
         for (Long id : ids) {
             try {
-                assessClue(id);
+                assessClue(id, engine);
                 done++;
             } catch (Exception e) {
                 log.warn("AI assessment failed for clue {}: {}", id, e.getMessage());
@@ -80,6 +84,10 @@ public class AiService {
     }
 
     public Map<String, Object> assessClue(long clueId) {
+        return assessClue(clueId, null);
+    }
+
+    public Map<String, Object> assessClue(long clueId, String engine) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT c.*, e.name AS enterpriseName, p.point_name AS pointName, p.outlet_name AS outletName,
                        po.name AS pollutantName, po.unit AS unit, po.limit_value AS limitValue,
@@ -169,7 +177,14 @@ public class AiService {
 
         String jevState = buildJevState(c, enterpriseName, pointName, pollutant, pollutantName, ruleCode, ruleName,
                 trigger, threshold, start, end, evidenceValues, citations);
-        Map<String, Object> jev = jevService.assess(jevState);
+        List<Map<String, Object>> historyCases = historicalCases(clueId, ruleCode, pollutant, start);
+        if (!historyCases.isEmpty()) {
+            jevState = jevState + "；历史案例参考：" + historyCases.stream()
+                    .map(item -> String.valueOf(item.get("summary")))
+                    .collect(Collectors.joining("；"));
+        }
+        Map<String, Object> jev = jevService.assess(jevState, engine);
+        if (!historyCases.isEmpty()) jev.put("historyCases", historyCases);
         content.put("jev", jev);
 
         double confidence = refusal ? 0.18 : Math.min(0.88, 0.58 + 0.08 * citations.size());
@@ -229,6 +244,62 @@ public class AiService {
         result.remove("contentJson");
         result.remove("citationsJson");
         return result;
+    }
+
+    private List<Map<String, Object>> historicalCases(long clueId, String ruleCode, String pollutantCode,
+                                                      LocalDateTime before) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT c.id, c.rule_name AS ruleName, c.status, c.trigger_value AS triggerValue,
+                       c.threshold_value AS thresholdValue,
+                       FORMATDATETIME(c.start_time,'yyyy-MM-dd') AS startDate,
+                       e.name AS enterpriseName, e.industry, e.region,
+                       (SELECT f.result FROM task_feedback f
+                          JOIN inspection_task t ON t.id=f.task_id
+                          WHERE t.clue_id=c.id ORDER BY f.id DESC LIMIT 1) AS feedbackResult
+                FROM clue c
+                JOIN enterprise e ON e.id=c.enterprise_id
+                WHERE c.id<>? AND c.rule_code=? AND c.pollutant_code=?
+                  AND c.start_time < ?
+                  AND c.status IN ('REVOKED','CONFIRMED','DISPATCHED','IN_PROGRESS','FEEDBACK','CLOSED')
+                ORDER BY c.start_time DESC
+                LIMIT 3
+                """, clueId, ruleCode, pollutantCode, Timestamp.valueOf(before));
+        List<Map<String, Object>> cases = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            String status = String.valueOf(row.get("status"));
+            String feedback = row.get("feedbackResult") == null ? "" : String.valueOf(row.get("feedbackResult"));
+            String outcome = "REVOKED".equals(status) ? "人工撤销"
+                    : feedback.contains("不属实") ? "现场反馈不属实"
+                    : feedback.contains("部分属实") ? "现场反馈部分属实"
+                    : "人工确认线索成立";
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", row.get("id"));
+            item.put("status", status);
+            item.put("outcome", outcome);
+            item.put("feedbackResult", feedback);
+            item.put("summary", row.get("startDate") + " · " + row.get("enterpriseName") + " · "
+                    + pollName(pollutantCode) + " " + row.get("ruleName")
+                    + " · 触发 " + fmt(num(row.get("triggerValue"))) + "，阈值 " + fmt(num(row.get("thresholdValue")))
+                    + " · " + outcome);
+            cases.add(item);
+        }
+        return cases;
+    }
+
+    private String pollName(String code) {
+        return switch (code) {
+            case "SO2" -> "二氧化硫";
+            case "NOX" -> "氮氧化物";
+            case "PM" -> "颗粒物";
+            case "COD" -> "化学需氧量";
+            case "NH3N" -> "氨氮";
+            case "VOC" -> "挥发性有机物";
+            default -> code;
+        };
+    }
+
+    private double num(Object value) {
+        return value instanceof Number number ? number.doubleValue() : 0;
     }
 
     private String buildJevState(Map<String, Object> c, String enterpriseName, String pointName, String pollutant,

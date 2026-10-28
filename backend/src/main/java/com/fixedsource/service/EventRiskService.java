@@ -52,8 +52,7 @@ public class EventRiskService {
             if (existing.isEmpty()) {
                 MockSourceService.PollutantDef pollutant = MockSourceService.pollutant(pollutantCode);
                 String pollutantName = pollutant == null ? pollutantCode : pollutant.name();
-                String eventNo = "EV" + date.format(DateTimeFormatter.BASIC_ISO_DATE)
-                        + String.format("%03d", ThreadLocalRandom.current().nextInt(1000));
+                String eventNo = nextEventNo(date);
                 jdbc.update("""
                         INSERT INTO abnormal_event(event_no,event_key,enterprise_id,point_id,pollutant_code,start_time,end_time,
                             title,clue_count,max_severity,priority,risk_score,credibility,status)
@@ -124,9 +123,26 @@ public class EventRiskService {
         }
     }
 
+    private String nextEventNo(LocalDate date) {
+        return nextEventNo(date, "");
+    }
+
+    private String nextEventNo(LocalDate date, String suffix) {
+        String prefix = "EV" + date.format(DateTimeFormatter.BASIC_ISO_DATE) + suffix;
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM abnormal_event WHERE event_no LIKE ?", Integer.class, prefix + "%");
+        int seq = (count == null ? 0 : count) + 1;
+        String eventNo;
+        do {
+            eventNo = prefix + String.format("%04d", seq++);
+        } while (jdbc.queryForObject(
+                "SELECT COUNT(*) FROM abnormal_event WHERE event_no=?", Integer.class, eventNo) > 0);
+        return eventNo;
+    }
+
     private String deriveStatus(List<Map<String, Object>> clues) {
         Set<String> statuses = clues.stream().map(x -> String.valueOf(x.get("status"))).collect(Collectors.toSet());
-        if (statuses.stream().allMatch("CLOSED"::equals)) return "CLOSED";
+        if (statuses.stream().allMatch(status -> "CLOSED".equals(status) || "REVOKED".equals(status))) return "CLOSED";
         if (statuses.contains("FEEDBACK")) return "FEEDBACK";
         if (statuses.contains("DISPATCHED") || statuses.contains("IN_PROGRESS")) return "DISPATCHED";
         if (statuses.contains("CONFIRMED")) return "CONFIRMED";
@@ -340,8 +356,7 @@ public class EventRiskService {
             if (!ownedIds.contains(clueId)) throw new IllegalArgumentException("选中线索不属于该事件");
         }
         LocalDate date = ((Timestamp) source.get("startTime")).toLocalDateTime().toLocalDate();
-        String eventNo = "EV" + date.format(DateTimeFormatter.BASIC_ISO_DATE)
-                + "S" + String.format("%03d", ThreadLocalRandom.current().nextInt(1000));
+        String eventNo = nextEventNo(date, "S");
         String eventKey = source.get("eventKey") + "|split-" + System.currentTimeMillis();
         String splitTitle = "拆分事件：" + source.get("title");
         if (splitTitle.length() > 200) splitTitle = splitTitle.substring(0, 200);

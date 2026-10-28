@@ -31,7 +31,27 @@ public class MockSourceService {
             new EnterpriseDef("E007", "燕山新材料有限公司", "建材", "房山区", "重点", "91110111MA01YS007"),
             new EnterpriseDef("E008", "清源水务有限公司", "污水处理", "顺义区", "重点", "91110113MA01QY008"),
             new EnterpriseDef("E009", "瑞康生物科技有限公司", "医药制造", "海淀区", "一般", "91110108MA01RK009"),
-            new EnterpriseDef("E010", "金桥印刷有限公司", "印刷", "石景山区", "一般", "91110107MA01JQ010")
+            new EnterpriseDef("E010", "金桥印刷有限公司", "印刷", "石景山区", "一般", "91110107MA01JQ010"),
+            new EnterpriseDef("E011", "京西焚烧发电有限公司", "垃圾焚烧", "门头沟区", "重点", "91110109MA01JR011"),
+            new EnterpriseDef("E012", "顺义汽车零部件有限公司", "汽车制造", "顺义区", "重点", "91110113MA01QC012"),
+            new EnterpriseDef("E013", "亦庄半导体材料有限公司", "电子制造", "大兴区", "重点", "91110115MA01BD013"),
+            new EnterpriseDef("E014", "昌平家具制造有限公司", "家具制造", "昌平区", "一般", "91110114MA01JJ014"),
+            new EnterpriseDef("E015", "通州橡胶制品有限公司", "橡胶制品", "通州区", "重点", "91110112MA01XJ015"),
+            new EnterpriseDef("E016", "房山水泥制品有限公司", "建材", "房山区", "重点", "91110111MA01SN016"),
+            new EnterpriseDef("E017", "平谷纺织印染有限公司", "纺织印染", "平谷区", "重点", "91110117MA01FZ017"),
+            new EnterpriseDef("E018", "怀柔集中供热有限公司", "电力热力", "怀柔区", "重点", "91110116MA01GR018"),
+            new EnterpriseDef("E019", "密云酒业有限公司", "食品加工", "密云区", "一般", "91110118MA01JY019"),
+            new EnterpriseDef("E020", "延庆中药饮片有限公司", "医药制造", "延庆区", "一般", "91110119MA01ZY020"),
+            new EnterpriseDef("E021", "朝阳电子组装有限公司", "电子制造", "朝阳区", "一般", "91110105MA01DZ021"),
+            new EnterpriseDef("E022", "海淀检测技术有限公司", "科研检测", "海淀区", "一般", "91110108MA01JC022"),
+            new EnterpriseDef("E023", "丰台餐厨处理有限公司", "固废处理", "丰台区", "重点", "91110106MA01CC023"),
+            new EnterpriseDef("E024", "石景山机械加工有限公司", "机械制造", "石景山区", "一般", "91110107MA01JX024"),
+            new EnterpriseDef("E025", "大兴印刷包装有限公司", "印刷", "大兴区", "一般", "91110115MA01YS025"),
+            new EnterpriseDef("E026", "通州汽车维修有限公司", "汽车维修", "通州区", "一般", "91110112MA01WX026"),
+            new EnterpriseDef("E027", "顺义食品饮料有限公司", "食品加工", "顺义区", "一般", "91110113MA01YL027"),
+            new EnterpriseDef("E028", "昌平生物制药有限公司", "医药制造", "昌平区", "重点", "91110114MA01ZY028"),
+            new EnterpriseDef("E029", "房山防水材料有限公司", "建材", "房山区", "重点", "91110111MA01FS029"),
+            new EnterpriseDef("E030", "门头沟污水处理有限公司", "污水处理", "门头沟区", "重点", "91110109MA01WS030")
     );
 
     public static final List<PointDef> POINTS = List.of(
@@ -54,7 +74,43 @@ public class MockSourceService {
             new PointDef("P009-1", "E009", "研发废气排口", "研发楼废气监测点", "废气", List.of("VOC", "NOX")),
             new PointDef("P009-2", "E009", "污水总排口", "废水总排口监测点", "废水", List.of("COD", "NH3N")),
             new PointDef("P010-1", "E010", "印刷废气排口", "印刷车间废气监测点", "废气", List.of("VOC", "PM")),
-            new PointDef("P010-2", "E010", "危废暂存间排口", "暂存间废气监测点", "废气", List.of("VOC", "SO2"))
+            new PointDef("P010-2", "E010", "危废暂存间排口", "暂存间废气监测点", "废气", List.of("VOC", "SO2")),
+            new PointDef("P011-1", "E011", "焚烧烟气排口", "焚烧炉烟气监测点", "废气", List.of("SO2", "NOX", "PM")),
+            new PointDef("P011-2", "E011", "渗滤液处理排口", "渗滤液出水监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P012-1", "E012", "涂装废气排口", "涂装线废气监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P012-2", "E012", "废水总排口", "废水总排口监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P013-1", "E013", "工艺废气排口", "工艺尾气监测点", "废气", List.of("VOC", "NOX")),
+            new PointDef("P013-2", "E013", "废水站排口", "废水站出水监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P014-1", "E014", "喷漆废气排口", "喷漆房废气监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P015-1", "E015", "密炼废气排口", "密炼车间废气监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P015-2", "E015", "橡胶废水排口", "废水总排口监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P016-1", "E016", "窑炉废气排口", "窑炉烟气监测点", "废气", List.of("SO2", "NOX", "PM")),
+            new PointDef("P017-1", "E017", "定型废气排口", "定型机废气监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P017-2", "E017", "印染废水排口", "印染废水总排口", "废水", List.of("COD", "NH3N")),
+            new PointDef("P018-1", "E018", "1号锅炉烟气排口", "1号锅炉监测点", "废气", List.of("SO2", "NOX", "PM")),
+            new PointDef("P018-2", "E018", "2号锅炉烟气排口", "2号锅炉监测点", "废气", List.of("NOX", "SO2")),
+            new PointDef("P019-1", "E019", "酿造废水排口", "酿造废水监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P019-2", "E019", "燃气锅炉排口", "锅炉烟气监测点", "废气", List.of("NOX", "SO2")),
+            new PointDef("P020-1", "E020", "提取废气排口", "提取车间废气监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P020-2", "E020", "中药废水排口", "废水总排口监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P021-1", "E021", "焊接废气排口", "焊接车间废气监测点", "废气", List.of("PM", "NOX")),
+            new PointDef("P021-2", "E021", "清洗废水排口", "清洗废水监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P022-1", "E022", "实验废气排口", "实验室废气监测点", "废气", List.of("VOC", "NOX")),
+            new PointDef("P022-2", "E022", "实验废水排口", "实验室废水监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P023-1", "E023", "沼气锅炉排口", "沼气锅炉监测点", "废气", List.of("NOX", "SO2")),
+            new PointDef("P023-2", "E023", "渗滤液排口", "渗滤液出水监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P024-1", "E024", "打磨废气排口", "打磨车间废气监测点", "废气", List.of("PM", "SO2")),
+            new PointDef("P025-1", "E025", "印刷废气排口", "印刷车间废气监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P025-2", "E025", "印刷废水排口", "废水总排口监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P026-1", "E026", "喷漆废气排口", "维修喷漆房监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P027-1", "E027", "锅炉烟气排口", "燃气锅炉监测点", "废气", List.of("NOX", "SO2")),
+            new PointDef("P027-2", "E027", "食品废水排口", "废水总排口监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P028-1", "E028", "发酵废气排口", "发酵车间废气监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P028-2", "E028", "制药废水排口", "废水总排口监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P029-1", "E029", "沥青废气排口", "沥青车间废气监测点", "废气", List.of("VOC", "PM")),
+            new PointDef("P029-2", "E029", "导热油炉排口", "导热油炉监测点", "废气", List.of("NOX", "SO2")),
+            new PointDef("P030-1", "E030", "进水监测点", "进水水质监测点", "废水", List.of("COD", "NH3N")),
+            new PointDef("P030-2", "E030", "出水总排口", "出水水质监测点", "废水", List.of("COD", "NH3N"))
     );
 
     public static final List<PollutantDef> POLLUTANTS = List.of(
@@ -224,58 +280,123 @@ public class MockSourceService {
         return base * wave + noise;
     }
 
+    private static final int HISTORY_DAYS = 120;
+
     private Anomaly anomalyFor(LocalDate date, String pointId, String pollutantCode, int hour) {
         long offset = ChronoUnit.DAYS.between(date, LocalDate.now());
-        if (offset < 0 || offset > 7) return null;
-        // 以业务日期生成稳定的异常剧本槽位，避免跨天重跑时标签与监测数据错位。
-        long slot = Math.floorMod(date.toEpochDay(), 8);
-        Anomaly a = ANOMALIES.get(slot + "|" + pointId + "|" + pollutantCode);
-        if (a == null) return null;
-        return hour >= a.startHour() && hour <= a.endHour() ? a : null;
+        if (offset < 0 || offset > HISTORY_DAYS) return null;
+        if (offset <= 7) {
+            // 最近 7 天沿用固定剧本，保证演示可复现。
+            long slot = Math.floorMod(date.toEpochDay(), 8);
+            Anomaly explicit = ANOMALIES.get(slot + "|" + pointId + "|" + pollutantCode);
+            if (explicit != null) {
+                return hour >= explicit.startHour() && hour <= explicit.endHour() ? explicit : null;
+            }
+            if (!isNewPoint(pointId)) return null;
+            return generatedAnomalyForHour(date, pointId, pollutantCode, hour, 12);
+        }
+        return generatedAnomalyForHour(date, pointId, pollutantCode, hour, 5);
+    }
+
+    private boolean isNewPoint(String pointId) {
+        try {
+            return Integer.parseInt(pointId.substring(1, pointId.indexOf('-'))) >= 11;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private Anomaly generatedAnomalyForHour(LocalDate date, String pointId, String pollutantCode, int hour, int chance) {
+        Anomaly anomaly = generatedAnomalyForDay(date, pointId, pollutantCode, chance);
+        if (anomaly == null) return null;
+        return hour >= anomaly.startHour() && hour <= anomaly.endHour() ? anomaly : null;
+    }
+
+    private Anomaly generatedAnomalyForDay(LocalDate date, String pointId, String pollutantCode, int chance) {
+        long seed = date.toEpochDay() * 1_000_003L + pointId.hashCode() * 31L + pollutantCode.hashCode();
+        Random random = new Random(seed);
+        if (random.nextInt(100) >= chance) return null;
+        int kind = random.nextInt(100);
+        String type = kind < 40 ? "EXCEED" : kind < 60 ? "MISSING" : kind < 80 ? "CONSTANT" : kind < 90 ? "JUMP" : "STATUS";
+        int start;
+        int duration;
+        switch (type) {
+            case "MISSING" -> { start = random.nextInt(16); duration = 4 + random.nextInt(3); }
+            case "CONSTANT" -> { start = 1 + random.nextInt(14); duration = 6 + random.nextInt(3); }
+            case "JUMP" -> { start = 1 + random.nextInt(21); duration = 0; }
+            case "STATUS" -> { start = 1 + random.nextInt(18); duration = 3 + random.nextInt(4); }
+            default -> { start = 1 + random.nextInt(19); duration = 2 + random.nextInt(4); }
+        }
+        int end = Math.min(23, start + duration);
+        PollutantDef pollutant = POLLUTANT_MAP.get(pollutantCode);
+        if (pollutant == null) return null;
+        double value = switch (type) {
+            case "EXCEED" -> round(pollutant.limit() * (1.25 + random.nextDouble() * 0.5));
+            case "CONSTANT" -> round(pollutant.limit() * 0.45);
+            case "JUMP" -> round(pollutant.limit() * 0.85);
+            default -> 0;
+        };
+        String status = "STATUS".equals(type)
+                ? (random.nextBoolean() ? "FAULT" : "CALIBRATION")
+                : "NORMAL";
+        return new Anomaly(type, start, end, value, status);
     }
 
     public List<Map<String, Object>> labelsForDate(LocalDate date) {
         long offset = ChronoUnit.DAYS.between(date, LocalDate.now());
         List<Map<String, Object>> labels = new ArrayList<>();
-        if (offset < 0 || offset > 7) return labels;
-        long slot = Math.floorMod(date.toEpochDay(), 8);
-        String prefix = slot + "|";
-        for (Map.Entry<String, Anomaly> entry : ANOMALIES.entrySet()) {
-            if (!entry.getKey().startsWith(prefix)) continue;
-            String[] parts = entry.getKey().split("\\|");
-            if (parts.length < 3) continue;
-            String pointId = parts[1];
-            String pollutantCode = parts[2];
-            PointDef point = point(pointId);
-            PollutantDef pollutant = pollutant(pollutantCode);
-            if (point == null || pollutant == null) continue;
-            Anomaly anomaly = entry.getValue();
-            String ruleCode = switch (anomaly.type()) {
-                case "EXCEED" -> "R001";
-                case "MISSING" -> "R002";
-                case "CONSTANT" -> "R003";
-                case "JUMP" -> "R004";
-                case "STATUS" -> "R005";
-                default -> "R000";
-            };
-            String severity = "STATUS".equals(anomaly.type()) ? "HIGH"
-                    : ("EXCEED".equals(anomaly.type()) && anomaly.value() >= pollutant.limit() * 1.3 ? "HIGH" : "MEDIUM");
-            Map<String, Object> label = new LinkedHashMap<>();
-            label.put("bizDate", date.toString());
-            label.put("enterpriseId", point.enterpriseId());
-            label.put("pointId", pointId);
-            label.put("pollutantCode", pollutantCode);
-            label.put("ruleCode", ruleCode);
-            label.put("anomalyType", anomaly.type());
-            label.put("startHour", anomaly.startHour());
-            label.put("endHour", anomaly.endHour());
-            label.put("expectedSeverity", severity);
-            label.put("scenario", anomaly.type());
-            label.put("description", point.pointName() + " " + pollutant.name() + " " + anomaly.type()
-                    + " " + anomaly.startHour() + ":00-" + anomaly.endHour() + ":00");
-            labels.add(label);
+        if (offset < 0 || offset > HISTORY_DAYS) return labels;
+        if (offset <= 7) {
+            long slot = Math.floorMod(date.toEpochDay(), 8);
+            String prefix = slot + "|";
+            for (Map.Entry<String, Anomaly> entry : ANOMALIES.entrySet()) {
+                if (!entry.getKey().startsWith(prefix)) continue;
+                String[] parts = entry.getKey().split("\\|");
+                if (parts.length < 3) continue;
+                Map<String, Object> label = labelFor(date, parts[1], parts[2], entry.getValue());
+                if (label != null) labels.add(label);
+            }
+        }
+        for (PointDef point : POINTS) {
+            for (String pollutantCode : point.pollutants()) {
+                if (offset <= 7 && !isNewPoint(point.id())) continue;
+                Anomaly anomaly = generatedAnomalyForDay(date, point.id(), pollutantCode, offset <= 7 ? 12 : 5);
+                if (anomaly == null) continue;
+                Map<String, Object> label = labelFor(date, point.id(), pollutantCode, anomaly);
+                if (label != null) labels.add(label);
+            }
         }
         return labels;
+    }
+
+    private Map<String, Object> labelFor(LocalDate date, String pointId, String pollutantCode, Anomaly anomaly) {
+        PointDef point = point(pointId);
+        PollutantDef pollutant = pollutant(pollutantCode);
+        if (point == null || pollutant == null) return null;
+        String ruleCode = switch (anomaly.type()) {
+            case "EXCEED" -> "R001";
+            case "MISSING" -> "R002";
+            case "CONSTANT" -> "R003";
+            case "JUMP" -> "R004";
+            case "STATUS" -> "R005";
+            default -> "R000";
+        };
+        String severity = "STATUS".equals(anomaly.type()) ? "HIGH"
+                : ("EXCEED".equals(anomaly.type()) && anomaly.value() >= pollutant.limit() * 1.3 ? "HIGH" : "MEDIUM");
+        Map<String, Object> label = new LinkedHashMap<>();
+        label.put("bizDate", date.toString());
+        label.put("enterpriseId", point.enterpriseId());
+        label.put("pointId", pointId);
+        label.put("pollutantCode", pollutantCode);
+        label.put("ruleCode", ruleCode);
+        label.put("anomalyType", anomaly.type());
+        label.put("startHour", anomaly.startHour());
+        label.put("endHour", anomaly.endHour());
+        label.put("expectedSeverity", severity);
+        label.put("scenario", anomaly.type());
+        label.put("description", point.pointName() + " " + pollutant.name() + " " + anomaly.type()
+                + " " + anomaly.startHour() + ":00-" + anomaly.endHour() + ":00");
+        return label;
     }
 
     public int totalExpectedPerDay() {

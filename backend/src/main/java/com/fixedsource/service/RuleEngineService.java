@@ -248,8 +248,7 @@ public class RuleEngineService {
         credibilityJson.put("ruleCertainty", certainty);
         credibilityJson.put("historyConsistency", 60);
         credibilityJson.put("version", "cred-v1");
-        String clueNo = "CL" + date.format(DateTimeFormatter.BASIC_ISO_DATE)
-                + String.format("%04d", ThreadLocalRandom.current().nextInt(10000));
+        String clueNo = nextClueNo(date);
         try {
             jdbc.update("""
                     INSERT INTO clue(clue_no,enterprise_id,point_id,pollutant_code,rule_code,rule_name,severity,
@@ -273,4 +272,17 @@ public class RuleEngineService {
     private String fmt(double v) {
         return String.format("%.2f", v);
     }
+    private String nextClueNo(LocalDate date) {
+        String prefix = "CL" + date.format(DateTimeFormatter.BASIC_ISO_DATE);
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM clue WHERE clue_no LIKE ?", Integer.class, prefix + "%");
+        int seq = (count == null ? 0 : count) + 1;
+        String clueNo;
+        do {
+            clueNo = prefix + String.format("%04d", seq++);
+        } while (jdbc.queryForObject(
+                "SELECT COUNT(*) FROM clue WHERE clue_no=?", Integer.class, clueNo) > 0);
+        return clueNo;
+    }
+
 }
