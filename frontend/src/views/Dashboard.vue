@@ -185,7 +185,7 @@
         <button class="map-menu-close" type="button" aria-label="关闭菜单" @click="menuOpen = false">×</button>
       </div>
       <div class="map-menu-body">
-        <section v-for="group in menuGroups" :key="group.label" class="map-menu-group">
+        <section v-for="group in visibleMenuGroups" :key="group.label" class="map-menu-group">
           <div class="map-menu-caption">{{ group.label }}</div>
           <router-link
             v-for="item in group.items"
@@ -235,6 +235,12 @@ import { menuGroups } from '../utils/menus'
 
 const route = useRoute()
 const router = useRouter()
+const visibleMenuGroups = computed(() =>
+  menuGroups
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.perm && can(item.perm)) }))
+    .filter((group) => group.items.length)
+)
+
 const menuOpen = ref(false)
 const pageRef = ref(null)
 const mapRef = ref(null)

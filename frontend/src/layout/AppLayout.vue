@@ -136,7 +136,7 @@ const glossaryKeyword = ref('')
 
 const visibleGroups = computed(() =>
   menuGroups
-    .map((group) => ({ ...group, items: group.items.filter((item) => !item.perm || can(item.perm)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.perm && can(item.perm)) }))
     .filter((group) => group.items.length)
 )
 
