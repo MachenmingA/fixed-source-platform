@@ -21,6 +21,7 @@
         <strong class="screen-clock">{{ clockText }}</strong>
       </div>
       <div class="screen-tools">
+        <button class="tool-btn" @click="router.push('/workbench')"><el-icon><HomeFilled /></el-icon>工作台</button>
         <button class="tool-btn" @click="load"><el-icon><Refresh /></el-icon>刷新</button>
         <button class="tool-btn" @click="toggleFullscreen">
           <el-icon><FullScreen /></el-icon>{{ isFullscreen ? '退出全屏' : '全屏' }}
@@ -224,7 +225,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  ArrowRight, FullScreen, Menu, Refresh, SwitchButton, VideoPlay
+  ArrowRight, FullScreen, HomeFilled, Menu, Refresh, SwitchButton, VideoPlay
 } from '@element-plus/icons-vue'
 import api from '../api'
 import BeijingRiskMap from '../components/BeijingRiskMap.vue'

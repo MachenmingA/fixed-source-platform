@@ -27,7 +27,14 @@ public class PermissionStore {
 
     public Set<String> of(String role) {
         ensureLoaded();
+        if ("admin".equals(role)) return allPermissionKeys();
         return cache.getOrDefault(role, Set.of());
+    }
+
+    private Set<String> allPermissionKeys() {
+        Set<String> keys = new LinkedHashSet<>();
+        for (Permissions.Def def : Permissions.DEFS) keys.add(def.key());
+        return keys;
     }
 
     public boolean has(String role, String permission) {
@@ -55,6 +62,9 @@ public class PermissionStore {
         ensureLoaded();
         if (!Permissions.roles().containsKey(role)) {
             throw new IllegalArgumentException("角色不存在");
+        }
+        if ("admin".equals(role)) {
+            throw new IllegalArgumentException("管理员是超级管理员，固定拥有全部权限，不能修改");
         }
         Set<String> valid = new LinkedHashSet<>();
         for (Permissions.Def def : Permissions.DEFS) valid.add(def.key());

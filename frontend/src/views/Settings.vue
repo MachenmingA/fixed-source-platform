@@ -16,7 +16,7 @@
         <div class="pane-head">
           <div>
             <b>权限矩阵</b>
-            <span>数据库表 role_permission；共 {{ permissions.length }} 个权限点。管理员必须保留“查看/管理系统设置”。</span>
+            <span>数据库表 role_permission；共 {{ permissions.length }} 个权限点。管理员固定拥有全部权限，不可修改；其他角色可调整。</span>
           </div>
           <div class="pane-actions">
             <el-button :disabled="!canManage" :loading="resetting" @click="resetDefaults">恢复默认</el-button>
@@ -139,7 +139,7 @@ function isChecked(roleKey, permissionKey) {
 }
 
 function isLocked(roleKey, permissionKey) {
-  return roleKey === 'admin' && ['workbench:view', 'permission:view', 'permission:manage'].includes(permissionKey)
+  return roleKey === 'admin'
 }
 
 function toggle(roleKey, permissionKey) {
@@ -177,7 +177,7 @@ async function saveRoles() {
   if (!canManage.value) return
   savingRoles.value = true
   try {
-    for (const role of roles.value) {
+    for (const role of roles.value.filter((item) => item.key !== 'admin')) {
       await api.put(`/settings/roles/${role.key}`, { permissions: selected[role.key] || [] })
     }
     ElMessage.success('权限已保存，后续接口鉴权立即使用新矩阵')
