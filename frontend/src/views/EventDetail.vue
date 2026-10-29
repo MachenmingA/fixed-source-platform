@@ -3,7 +3,7 @@
     <el-skeleton v-if="loading" :rows="10" animated />
 
     <template v-else-if="detail">
-      <header class="case-head">
+      <header v-reveal class="case-head">
         <div class="case-back">
           <el-button link @click="router.push('/workbench')">
             <el-icon><ArrowLeft /></el-icon> 返回工作台
@@ -23,14 +23,14 @@
             </div>
           </div>
           <div class="case-scores">
-            <div><em>可信度</em><b>{{ event.credibility }}</b></div>
-            <div><em>风险分</em><b>{{ event.riskScore }}</b></div>
-            <div><em>线索数</em><b>{{ event.clueCount }}</b></div>
+            <div><em>可信度</em><b><CountUp :value="event.credibility" /></b></div>
+            <div><em>风险分</em><b><CountUp :value="event.riskScore" /></b></div>
+            <div><em>线索数</em><b><CountUp :value="event.clueCount" /></b></div>
           </div>
         </div>
       </header>
 
-      <div class="case-flow">
+      <div v-reveal="{ delay: 60 }" class="case-flow">
         <el-steps :active="activeStep" finish-status="success" align-center>
           <el-step title="证据形成" description="规则命中" />
           <el-step title="AI / JEV 研判" description="概率与建议" />
@@ -48,7 +48,7 @@
             <span>{{ clues.length }} 条线索，逐条研判后确认</span>
           </div>
 
-          <article v-for="clue in clues" :key="clue.id" class="clue-card">
+          <article v-for="(clue, index) in clues" :key="clue.id" v-spotlight v-reveal="{ delay: 100 + index * 55 }" class="clue-card">
             <div class="clue-head">
               <div class="clue-tags">
                 <el-tag :type="severityMeta(clue.severity).type" size="small">{{ clue.ruleCode }} {{ clue.ruleName }}</el-tag>
@@ -134,7 +134,7 @@
           </article>
         </main>
 
-        <aside class="case-side">
+        <aside v-reveal="{ delay: 160 }" class="case-side">
           <div class="side-card">
             <div class="side-title">案件信息</div>
             <dl class="info-list">
@@ -192,7 +192,7 @@
         </aside>
       </div>
 
-      <div class="case-actions">
+      <div v-reveal="{ delay: 220 }" class="case-actions">
         <div class="action-info">
           <b>当前环节：{{ stepInfo.title }}</b>
           <span>{{ stepInfo.hint }}</span>
@@ -260,6 +260,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, Document, Iphone, MagicStick } from '@element-plus/icons-vue'
 import api from '../api'
+import CountUp from '../components/CountUp.vue'
 import JevResult from '../components/JevResult.vue'
 import { can } from '../store'
 import { fmtNum, priorityMeta, severityMeta, statusMeta } from '../utils/labels'
@@ -539,6 +540,22 @@ onMounted(load)
 .action-info b { font-size: 12px; color: var(--ink); }
 .action-info span { font-size: 10px; color: #8a99ad; }
 .action-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.case-head, .case-flow, .clue-card { transition: border-color var(--motion-base) ease, box-shadow var(--motion-base) var(--ease-out); }
+.clue-card:hover { border-color: #cfe4df; box-shadow: 0 12px 28px rgba(21, 52, 74, 0.08); }
+.case-actions { animation: action-rise 0.55s var(--ease-out) both; }
+@keyframes action-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.case-flow :deep(.el-step__head.is-process .el-step__icon) {
+  box-shadow: 0 0 0 6px rgba(22, 135, 121, 0.1);
+  animation: step-pulse 2.4s ease-in-out infinite;
+}
+@keyframes step-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgba(22, 135, 121, 0.08); }
+  50% { box-shadow: 0 0 0 9px rgba(22, 135, 121, 0.16); }
+}
 
 @media (max-width: 1200px) {
   .case-grid { grid-template-columns: 1fr; }

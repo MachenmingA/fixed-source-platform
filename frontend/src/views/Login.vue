@@ -1,5 +1,6 @@
 <template>
   <div class="login-page">
+    <div class="login-ambient" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="login-brand">
       <div class="brand-top">
         <div class="mark">净</div>
@@ -36,7 +37,7 @@
     </div>
 
     <div class="login-panel">
-      <div class="login-card">
+      <div v-reveal v-spotlight class="login-card">
         <div class="login-mobile-brand">
           <div class="mark">净</div>
           <div>
@@ -65,7 +66,7 @@
 
         <div class="divider"><span>快速演示角色</span></div>
         <div class="role-grid">
-          <button v-for="role in roles" :key="role.username" class="role-card" @click="quickLogin(role)">
+          <button v-for="role in roles" :key="role.username" v-spotlight class="role-card" @click="quickLogin(role)">
             <div class="role-avatar" :style="{ background: role.color }">{{ role.short }}</div>
             <div class="role-copy">
               <b>{{ role.label }}</b>
@@ -148,11 +149,45 @@ function mobileLogin() {
 
 <style scoped>
 .login-page {
+  position: relative;
+  overflow: hidden;
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(440px, 0.92fr);
   background: var(--bg);
 }
+.login-ambient { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.login-ambient i {
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  filter: blur(18px);
+  background: radial-gradient(circle, rgba(47, 227, 200, 0.22), transparent 66%);
+  animation: orb-float 18s ease-in-out infinite;
+}
+.login-ambient i:nth-child(1) { left: -120px; top: -100px; }
+.login-ambient i:nth-child(2) {
+  right: -140px;
+  bottom: -120px;
+  width: 520px;
+  height: 520px;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.18), transparent 66%);
+  animation-delay: -6s;
+}
+.login-ambient i:nth-child(3) {
+  left: 44%;
+  top: 52%;
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.12), transparent 68%);
+  animation-delay: -11s;
+}
+@keyframes orb-float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(24px, -30px, 0) scale(1.08); }
+}
+.login-brand, .login-panel { position: relative; z-index: 1; }
 
 .login-brand {
   position: relative;
@@ -337,10 +372,16 @@ h1 em {
 }
 
 .login-card {
-  width: min(440px, 100%);
+  width: min(460px, 100%);
   min-width: 0;
   position: relative;
   z-index: 1;
+  padding: 28px 28px 24px;
+  border: 1px solid rgba(223, 232, 232, 0.9);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(1.08);
+  box-shadow: 0 24px 64px rgba(21, 52, 74, 0.1);
 }
 
 .login-mobile-brand {
@@ -451,9 +492,14 @@ h1 em {
   transition: border-color 0.16s ease, background 0.16s ease;
 }
 
+.role-card {
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
+}
 .role-card:hover {
-  border-color: #b9d6d1;
+  border-color: #9ed4c6;
   background: #f9fbfb;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(21, 52, 74, 0.09);
 }
 
 .role-avatar {

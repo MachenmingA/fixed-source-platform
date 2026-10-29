@@ -17,10 +17,10 @@
     <el-skeleton v-if="loading && !data.sampleSize" :rows="8" animated />
 
     <template v-else>
-      <section class="kpis">
-        <div class="kpi"><span>已标注样本</span><b>{{ data.sampleSize || 0 }}</b><em>有 JEV 概率且有结论的线索</em></div>
-        <div class="kpi"><span>人工认可</span><b class="green">{{ data.positives || 0 }}</b><em>确认/现场属实</em></div>
-        <div class="kpi"><span>撤销/不属实</span><b class="red">{{ data.negatives || 0 }}</b><em>人工否定</em></div>
+      <section v-reveal class="kpis">
+        <div v-spotlight class="kpi"><span>已标注样本</span><b><CountUp :value="data.sampleSize || 0" /></b><em>有 JEV 概率且有结论的线索</em></div>
+        <div v-spotlight class="kpi"><span>人工认可</span><b class="green"><CountUp :value="data.positives || 0" /></b><em>确认/现场属实</em></div>
+        <div v-spotlight class="kpi"><span>撤销/不属实</span><b class="red"><CountUp :value="data.negatives || 0" /></b><em>人工否定</em></div>
         <div class="kpi"><span>一致率</span><b>{{ data.accuracy == null ? '—' : data.accuracy + '%' }}</b><em>概率 50% 分界与人工结论</em></div>
         <div class="kpi"><span>当前阈值</span><b>{{ pct(data.activeThreshold) }}%</b><em>推荐 {{ pct(data.recommendedThreshold) }}%</em></div>
       </section>
@@ -35,8 +35,8 @@
         。历史种子使用本地启发式（未校准），在线“辅助判断”使用 DeepSeek。
       </div>
 
-      <section v-if="data.sampleSize" class="grid">
-        <div class="card">
+      <section v-if="data.sampleSize" v-reveal="{ delay: 80 }" class="grid">
+        <div v-reveal v-spotlight class="card">
           <div class="card-head">
             <h3>概率校准分箱</h3>
             <span>每个概率区间的实际人工认可率</span>
@@ -59,7 +59,7 @@
           </table>
         </div>
 
-        <div class="card">
+        <div v-reveal="{ delay: 90 }" v-spotlight class="card">
           <div class="card-head">
             <h3>阈值收益</h3>
             <span>自动处置覆盖率与准确率</span>
@@ -85,7 +85,7 @@
         </div>
       </section>
 
-      <section v-if="data.samples?.length" class="card">
+      <section v-if="data.samples?.length" v-reveal="{ delay: 140 }" v-spotlight class="card">
         <div class="card-head">
           <h3>最近标注样本</h3>
           <span>最近 {{ data.samples.length }} 条</span>
@@ -115,6 +115,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import api from '../api'
+import CountUp from '../components/CountUp.vue'
 import { can } from '../store'
 
 const loading = ref(true)
@@ -194,7 +195,7 @@ onMounted(load)
 .data-table tr.recommended td { background: #f6fdfb; }
 .rate-cell { display: flex; align-items: center; gap: 8px; }
 .rate-bar { flex: 1; height: 6px; min-width: 60px; background: #edf4f0; border-radius: 4px; overflow: hidden; }
-.rate-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3aa17e, #7fc9a9); }
+.rate-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3aa17e, #7fc9a9); transition: width 0.8s var(--ease-out); }
 
 @media (max-width: 1100px) {
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }

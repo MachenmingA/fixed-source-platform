@@ -95,7 +95,7 @@ textarea {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--card);
+  background: linear-gradient(120deg, var(--card), #fbfdfd 72%);
   box-shadow: var(--shadow);
 }
 
@@ -1143,4 +1143,73 @@ textarea {
   body { background: #fff; }
   .report-doc { font-size: 10.5pt; }
   .report-doc .clue, .report-doc .ai-block, .report-doc .task { break-inside: avoid; }
+}
+
+
+/* ---------- 统一动效层 ---------- */
+:root {
+  --ease-out: cubic-bezier(0.22, 0.9, 0.25, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --motion-fast: 160ms;
+  --motion-base: 260ms;
+  --motion-slow: 620ms;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(16px) scale(0.995);
+  transition:
+    opacity var(--motion-slow) var(--ease-out),
+    transform var(--motion-slow) var(--ease-out);
+  will-change: opacity, transform;
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.spotlight {
+  position: relative;
+  isolation: isolate;
+}
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(22, 135, 121, 0.1),
+    transparent 62%
+  );
+}
+.spotlight:hover::before { opacity: 1; }
+.spotlight > * { position: relative; z-index: 1; }
+
+.hover-lift {
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    box-shadow var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) ease;
+}
+.hover-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-raised);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+  .spotlight::before { display: none; }
 }

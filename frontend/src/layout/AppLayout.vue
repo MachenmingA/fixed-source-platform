@@ -1,5 +1,6 @@
 <template>
   <div class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed, 'map-home': route.path === '/dashboard' }">
+    <div :key="route.fullPath" class="route-progress" aria-hidden="true"></div>
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark">净</div>
@@ -97,7 +98,7 @@
 
       <main class="content" :class="{ 'screen-content': route.path === '/dashboard' }">
         <router-view v-slot="{ Component }">
-          <transition name="fade" mode="out-in">
+          <transition name="page-shift" mode="out-in">
             <component :is="Component" />
           </transition>
         </router-view>
@@ -600,6 +601,43 @@ function onCommand(command) {
 .fade-leave-to {
   opacity: 0;
 }
+
+.route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  z-index: 9999;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #168779, #2fe3c8 55%, #60a5fa);
+  box-shadow: 0 0 12px rgba(47, 227, 200, 0.55);
+  animation: route-progress 0.75s var(--ease-out) forwards;
+}
+@keyframes route-progress {
+  0% { transform: scaleX(0); opacity: 1; }
+  65% { transform: scaleX(0.82); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+.page-shift-enter-active {
+  transition: opacity 0.34s var(--ease-out), transform 0.34s var(--ease-out);
+}
+.page-shift-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.page-shift-enter-from {
+  opacity: 0;
+  transform: translateY(12px) scale(0.995);
+}
+.page-shift-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.nav-item { transition: background var(--motion-fast) ease, color var(--motion-fast) ease, transform var(--motion-fast) var(--ease-out); }
+.nav-item:hover { transform: translateX(2px); }
+.nav-item.active { box-shadow: inset 2px 0 0 var(--teal); }
 
 @media (max-height: 820px) {
   .sidebar-note { display: none; }

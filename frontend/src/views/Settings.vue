@@ -11,7 +11,7 @@
 
     <el-skeleton v-if="loading && !roles.length" :rows="8" animated />
 
-    <el-tabs v-else v-model="tab" class="settings-tabs">
+    <el-tabs v-else v-model="tab" v-reveal class="settings-tabs">
       <el-tab-pane label="角色权限" name="rbac">
         <div class="pane-head">
           <div>
@@ -62,14 +62,14 @@
 
       <el-tab-pane label="功能开关" name="features">
         <div class="feature-grid">
-          <div class="feature-card">
+          <div v-spotlight class="feature-card">
             <div>
               <b>JEV 辅助判断</b>
               <p>关闭后后端不再调用 JEV，线索研判只保留法规解释；设置为数据库 app_setting 的 feature.jevAssist。</p>
             </div>
             <el-switch v-model="features.jevAssist" :disabled="!canManage" />
           </div>
-          <div class="feature-card">
+          <div v-spotlight class="feature-card">
             <div>
               <b>允许自动流转建议</b>
               <p>关闭后 JEV 只给概率和处置建议，所有结果强制标记为“建议人工复核”；对应 feature.jevAutoRoute。</p>
@@ -84,7 +84,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="数据存储" name="storage">
-        <div class="storage-card">
+        <div v-reveal v-spotlight class="storage-card">
           <div class="storage-title">权限与设置落库位置</div>
           <ul>
             <li><code>app_role</code>：角色定义（审核人员、分析人员、现场人员、管理员）。</li>
@@ -264,6 +264,8 @@ onMounted(load)
 .check-cell { text-align: center; border-top: 1px solid #f2f6f8; border-left: 1px solid #f7fafb; }
 
 .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.feature-card { transition: transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out); }
+.feature-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-raised); }
 .feature-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border: 1px solid var(--line); border-radius: 11px; padding: 14px 16px; background: #fbfdfe; }
 .feature-card b { font-size: 13px; color: var(--ink); }
 .feature-card p { margin: 5px 0 0; font-size: 10px; line-height: 1.7; color: #7d8da2; }

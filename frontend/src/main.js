@@ -6,11 +6,14 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import App from './App.vue'
 import router from './router'
 import './styles.css'
+import { reveal, spotlight } from './utils/motion'
 
 const app = createApp(App)
 for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
   app.component(key, component)
 }
 app.use(ElementPlus, { locale: zhCn })
+app.directive('reveal', reveal)
+app.directive('spotlight', spotlight)
 app.use(router)
 app.mount('#app')

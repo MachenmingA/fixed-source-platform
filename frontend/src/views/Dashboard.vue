@@ -76,9 +76,9 @@
             />
 
             <div class="map-badge">
-              <div><span>在管企业<HelpTip text="台账中纳入日常监管的企业总数。" /></span><b>{{ overview.activeEnterpriseCount || 0 }}</b></div>
-              <div><span>监测点位<HelpTip text="企业排放口绑定的在线监测点位数量，一家企业可有多个点位。" /></span><b>{{ overview.pointCount || 0 }}</b></div>
-              <div><span>撒点企业<HelpTip text="已维护经纬度、能在地图上定位的企业数；少于在管企业说明坐标待补全。" /></span><b>{{ mapEnterprises.length }}</b></div>
+              <div><span>在管企业<HelpTip text="台账中纳入日常监管的企业总数。" /></span><b><CountUp :value="overview.activeEnterpriseCount || 0" /></b></div>
+              <div><span>监测点位<HelpTip text="企业排放口绑定的在线监测点位数量，一家企业可有多个点位。" /></span><b><CountUp :value="overview.pointCount || 0" /></b></div>
+              <div><span>撒点企业<HelpTip text="已维护经纬度、能在地图上定位的企业数；少于在管企业说明坐标待补全。" /></span><b><CountUp :value="mapEnterprises.length" /></b></div>
             </div>
 
             <div class="map-legend">
@@ -116,7 +116,7 @@
                 <button class="insp-close" @click="clearSelection">×</button>
               </div>
               <div class="insp-risk">
-                <strong :style="{ color: riskMeta(selectedEnterpriseInfo.riskLevel).color }">{{ selectedEnterpriseInfo.riskScore }}</strong>
+                <strong :style="{ color: riskMeta(selectedEnterpriseInfo.riskLevel).color }"><CountUp :value="selectedEnterpriseInfo.riskScore" /></strong>
                 <div>
                   <span>综合风险分<HelpTip text="企业风险画像得分（0–100），综合事件、线索、整改和信用计算，越高越需优先核实。" /></span>
                   <div class="insp-bar"><i :style="{ width: `${Math.min(100, selectedEnterpriseInfo.riskScore || 0)}%`, background: riskMeta(selectedEnterpriseInfo.riskLevel).color }"></i></div>
@@ -229,6 +229,7 @@ import {
 } from '@element-plus/icons-vue'
 import api from '../api'
 import BeijingRiskMap from '../components/BeijingRiskMap.vue'
+import CountUp from '../components/CountUp.vue'
 import HelpTip from '../components/HelpTip.vue'
 import { productionMeta } from '../utils/dicts'
 import { auth, can, clearAuth } from '../store'

@@ -83,7 +83,7 @@ function pct(value) {
 .jev-line { display: flex; align-items: center; gap: 8px; margin-top: 7px; font-size: 10px; color: #3f5a6e; }
 .jev-label { width: 64px; flex-shrink: 0; color: #7d8da2; }
 .jev-bar { flex: 1; height: 6px; background: #edf4f0; border-radius: 4px; overflow: hidden; }
-.jev-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3aa17e, #7fc9a9); border-radius: 4px; }
+.jev-bar i { display: block; height: 100%; background: linear-gradient(90deg, #3aa17e, #7fc9a9); border-radius: 4px; transition: width 0.9s var(--ease-out); }
 .jev-line b { font-size: 11px; color: #1f4e3f; }
 .jev-conf { font-size: 9px; color: #8a99ad; }
 .jev-review { font-size: 9px; color: #b7791f; }

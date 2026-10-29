@@ -21,10 +21,10 @@
     <el-skeleton v-if="loading && !data.modules" :rows="8" animated />
 
     <template v-else>
-      <div v-if="nextModule" class="next-banner">
+      <div v-if="nextModule" v-reveal class="next-banner">
         <span class="banner-kicker">建议先处理</span>
         <b>{{ nextModule.title }}</b>
-        <span class="banner-count">{{ nextModule.count }} {{ unitOf(nextModule) }}</span>
+        <span class="banner-count"><CountUp :value="nextModule.count" /> {{ unitOf(nextModule) }}</span>
         <span class="banner-desc">{{ nextModule.desc }}</span>
         <el-button type="primary" size="small" @click="go(nextModule.path)">
           {{ nextModule.actionLabel }}
@@ -32,10 +32,12 @@
         </el-button>
       </div>
 
-      <section v-if="data.role !== 'inspector'" class="pipeline">
+      <section v-if="data.role !== 'inspector'" v-reveal="{ delay: 70 }" class="pipeline">
         <div
           v-for="(step, index) in data.pipeline"
           :key="step.key"
+          v-spotlight
+          v-reveal="{ delay: 110 + index * 32 }"
           class="pipe-step"
           :class="step.tone"
           @click="go(step.path)"
@@ -44,27 +46,27 @@
             <span class="pipe-index">{{ index + 1 }}</span>
             <span class="pipe-label">{{ step.label }}</span>
           </div>
-          <div class="pipe-count">{{ step.count }}</div>
+          <div class="pipe-count"><CountUp :value="step.count" /></div>
           <div class="pipe-hint">{{ step.hint }}</div>
         </div>
       </section>
 
-      <section class="kpis">
-        <div v-for="kpi in data.kpis" :key="kpi.label" class="kpi" :class="kpi.tone">
+      <section v-reveal="{ delay: 110 }" class="kpis">
+        <div v-for="(kpi, index) in data.kpis" :key="kpi.label" v-spotlight v-reveal="{ delay: 140 + index * 40 }" class="kpi" :class="kpi.tone">
           <div class="kpi-label">{{ kpi.label }}</div>
-          <div class="kpi-value">{{ kpi.value }} <span>{{ kpi.unit }}</span></div>
+          <div class="kpi-value"><CountUp :value="kpi.value" /> <span>{{ kpi.unit }}</span></div>
           <div class="kpi-hint">{{ kpi.hint }}</div>
         </div>
       </section>
 
-      <section class="module-grid">
-        <div v-for="mod in data.modules" :key="mod.key" class="module-card">
+      <section v-reveal="{ delay: 180 }" class="module-grid">
+        <div v-for="(mod, index) in data.modules" :key="mod.key" v-spotlight v-reveal="{ delay: 200 + index * 55 }" class="module-card">
           <div class="module-head">
             <div>
               <h3>{{ mod.title }}</h3>
               <p>{{ mod.desc }}</p>
             </div>
-            <span class="module-count" :class="{ empty: !mod.count }">{{ mod.count }}</span>
+            <span class="module-count" :class="{ empty: !mod.count }"><CountUp :value="mod.count" /></span>
           </div>
 
           <div v-if="mod.items.length" class="module-list">
@@ -105,6 +107,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowRight, DataLine, Refresh } from '@element-plus/icons-vue'
 import api from '../api'
+import CountUp from '../components/CountUp.vue'
 import { can } from '../store'
 
 const router = useRouter()
@@ -164,7 +167,39 @@ onMounted(load)
 
 <style scoped>
 .workbench { display: flex; flex-direction: column; gap: 16px; }
-.wb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.wb-head {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    radial-gradient(760px 220px at 0% -30%, rgba(22, 135, 121, 0.1), transparent 62%),
+    linear-gradient(120deg, #ffffff, #fbfdfd 70%);
+  box-shadow: var(--shadow);
+}
+.wb-head::after {
+  content: "";
+  position: absolute;
+  right: -70px;
+  top: -130px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(47, 227, 200, 0.16), transparent 66%);
+  animation: wb-orb 16s ease-in-out infinite;
+  pointer-events: none;
+}
+.wb-head > * { position: relative; z-index: 1; }
+@keyframes wb-orb {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-18px, 22px, 0); }
+}
 .eyebrow { font-size: 10px; letter-spacing: 1.2px; color: #7d8da2; }
 .wb-head h1 { margin: 4px 0 6px; font-size: 24px; color: var(--ink); letter-spacing: 0.3px; }
 .wb-head p { margin: 0; font-size: 12px; color: #6b7f92; }
@@ -237,6 +272,27 @@ onMounted(load)
 .item-side em { font-style: normal; font-size: 9px; color: #9aa8b7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .module-empty { margin-top: 12px; padding: 16px 0; text-align: center; font-size: 11px; color: #9aa8b7; background: #fafcfd; border-radius: 8px; }
 .module-foot { margin-top: auto; padding-top: 10px; display: flex; justify-content: flex-end; }
+
+.next-banner { position: relative; overflow: hidden; }
+.next-banner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  left: -45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  transform: skewX(-18deg);
+  animation: banner-sheen 7s var(--ease-out) infinite;
+  pointer-events: none;
+}
+@keyframes banner-sheen {
+  0%, 62% { left: -45%; }
+  88%, 100% { left: 118%; }
+}
+.pipe-step, .kpi, .module-card { transition: transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), border-color var(--motion-base) ease; }
+.kpi:hover, .module-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-raised); }
+.pipe-step:hover { box-shadow: 0 10px 22px rgba(21, 52, 74, 0.1); }
 
 @media (max-width: 1280px) {
   .pipeline { grid-template-columns: repeat(4, minmax(0, 1fr)); }
