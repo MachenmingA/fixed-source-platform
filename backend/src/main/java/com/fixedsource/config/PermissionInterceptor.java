@@ -11,6 +11,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 接口级权限校验：按「方法 + 路径」匹配到权限点，再对照角色矩阵。
@@ -67,6 +68,7 @@ public class PermissionInterceptor implements HandlerInterceptor {
             rule("GET", "/api/integration/**", Permissions.INTEGRATION_VIEW),
             rule("POST", "/api/integration/**", Permissions.INTEGRATION_MANAGE),
 
+            rule("GET", "/api/data-service/v1/**", Permissions.DATAHUB_VIEW),
             rule("GET", "/api/data-hub/**", Permissions.DATAHUB_VIEW),
             rule("POST", "/api/data-hub/**", Permissions.DATAHUB_MANAGE),
             rule("PUT", "/api/data-hub/**", Permissions.DATAHUB_MANAGE),
@@ -78,6 +80,10 @@ public class PermissionInterceptor implements HandlerInterceptor {
             rule("GET", "/api/jev/evaluation", Permissions.JEV_EVALUATE),
             rule("POST", "/api/jev/evaluation/apply", Permissions.JEV_TUNE),
             rule("GET", "/api/permissions", Permissions.PERMISSION_VIEW)
+    );
+
+    private static final Set<String> ALLOW_WITHOUT_PERMISSION = Set.of(
+            "/api/auth/login", "/api/mobile/auth/login", "/api/auth/me", "/api/health"
     );
 
     private final ObjectMapper objectMapper;
@@ -99,7 +105,12 @@ public class PermissionInterceptor implements HandlerInterceptor {
                 break;
             }
         }
-        if (required == null) return true;
+        if (required == null) {
+            if (ALLOW_WITHOUT_PERMISSION.contains(path)) return true;
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            writeJson(response, Map.of("message", "该接口未开放给当前角色", "requiredPermission", "unregistered"));
+            return false;
+        }
 
         AuthService.User user = (AuthService.User) request.getAttribute("user");
         if (user == null) {

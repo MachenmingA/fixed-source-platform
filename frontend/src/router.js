@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { auth, can } from './store'
+import api from './api'
+import { auth, can, clearAuth, setPermissions } from './store'
 
 const routes = [
   {
@@ -14,7 +15,6 @@ const routes = [
     redirect: '/workbench',
     children: [
       { path: 'workbench', name: 'workbench', component: () => import('./views/Workbench.vue'), meta: { permission: 'workbench:view' } },
-      { path: 'forbidden', name: 'forbidden', component: () => import('./views/Forbidden.vue') },
       { path: 'permissions', name: 'permissions', component: () => import('./views/Permissions.vue'), meta: { permission: 'permission:view' } },
       { path: 'dashboard', name: 'dashboard', component: () => import('./views/Dashboard.vue'), meta: { permission: 'dashboard:view' } },
       { path: 'cockpit', name: 'cockpit', component: () => import('./views/Cockpit.vue'), meta: { permission: 'cockpit:view' } },
@@ -48,13 +48,27 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 })
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   if (to.meta.public) return true
   if (!auth.token) {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
+  if (!auth.permissionsLoaded) {
+    try {
+      const { data } = await api.get('/auth/me')
+      setPermissions(data.permissions)
+    } catch (error) {
+      clearAuth()
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+  }
   if (to.meta.permission && !can(to.meta.permission)) {
-    return { path: '/forbidden', query: { from: to.fullPath } }
+    // 未授权页面不渲染、不展示 403 提示，直接回到当前角色能进入的工作台。
+    if (!can('workbench:view')) {
+      clearAuth()
+      return { path: '/login' }
+    }
+    return { path: '/workbench', replace: true }
   }
   return true
 })

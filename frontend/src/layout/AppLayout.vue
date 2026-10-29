@@ -121,11 +121,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowDown, ArrowLeft, ArrowRight, Download, Iphone, QuestionFilled, Search, SwitchButton } from '@element-plus/icons-vue'
-import api from '../api'
-import { auth, can, clearAuth, setPermissions } from '../store'
+import { auth, can, clearAuth } from '../store'
 import { glossaryGroups } from '../utils/glossary'
 import { menuGroups } from '../utils/menus'
 
@@ -184,16 +183,6 @@ const todayText = computed(() => {
   const now = new Date()
   const week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()]
   return `${now.getFullYear()} / ${String(now.getMonth() + 1).padStart(2, '0')} / ${String(now.getDate()).padStart(2, '0')} 周${week}`
-})
-
-onMounted(async () => {
-  if (!auth.token) return
-  try {
-    const { data } = await api.get('/auth/me')
-    setPermissions(data.permissions)
-  } catch (error) {
-    // 旧会话或无权限时保持现状，具体接口仍由后端校验
-  }
 })
 
 function openMobile() {
