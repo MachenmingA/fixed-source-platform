@@ -443,6 +443,29 @@ public class SchemaService {
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
                 """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS app_role (
+                    role_key VARCHAR(32) PRIMARY KEY,
+                    role_label VARCHAR(64),
+                    enabled BOOLEAN DEFAULT TRUE,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS app_permission (
+                    permission_key VARCHAR(64) PRIMARY KEY,
+                    label VARCHAR(64),
+                    group_name VARCHAR(32),
+                    sort_order INT
+                )
+                """);
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS role_permission (
+                    role_key VARCHAR(32),
+                    permission_key VARCHAR(64),
+                    PRIMARY KEY (role_key, permission_key)
+                )
+                """);
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_clue_time ON clue(start_time)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_clue_event ON clue(event_id)");
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_event_time ON abnormal_event(start_time)");

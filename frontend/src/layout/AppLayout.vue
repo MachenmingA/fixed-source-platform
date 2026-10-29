@@ -154,7 +154,7 @@ const filteredGlossary = computed(() => {
 
 const titles = {
   '/workbench': '今日工作台',
-  '/permissions': '角色权限',
+  '/settings': '系统设置',
   '/forbidden': '无权限',
   '/dashboard': '监管大屏',
   '/cockpit': '区域态势',

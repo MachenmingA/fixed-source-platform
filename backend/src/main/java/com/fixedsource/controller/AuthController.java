@@ -1,6 +1,6 @@
 package com.fixedsource.controller;
 
-import com.fixedsource.security.Permissions;
+import com.fixedsource.security.PermissionStore;
 import com.fixedsource.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -16,9 +16,11 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final PermissionStore permissionStore;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PermissionStore permissionStore) {
         this.authService = authService;
+        this.permissionStore = permissionStore;
     }
 
     @PostMapping("/auth/login")
@@ -45,7 +47,7 @@ public class AuthController {
         result.put("name", user.name());
         result.put("role", user.role());
         result.put("roleLabel", user.roleLabel());
-        result.put("permissions", Permissions.of(user.role()));
+        result.put("permissions", permissionStore.of(user.role()));
         return result;
     }
 

@@ -43,6 +43,7 @@ public final class Permissions {
     public static final String DATASOURCE_MANAGE = "datasource:manage";
     public static final String PERMISSION_VIEW = "permission:view";
     public static final String JEV_EVALUATE = "jev:evaluate";
+    public static final String PERMISSION_MANAGE = "permission:manage";
     public static final String JEV_TUNE = "jev:tune";
 
     public record Def(String key, String label, String group) {}
@@ -81,7 +82,8 @@ public final class Permissions {
             new Def(DATASOURCE_MANAGE, "维护数据源配置", "系统"),
             new Def(JEV_EVALUATE, "查看 JEV 评估与校准", "研判"),
             new Def(JEV_TUNE, "应用 JEV 校准阈值", "研判"),
-            new Def(PERMISSION_VIEW, "查看角色权限", "系统")
+            new Def(PERMISSION_VIEW, "查看系统设置", "系统"),
+            new Def(PERMISSION_MANAGE, "管理角色权限", "系统")
     );
 
     private static final Map<String, RoleDef> ROLES = buildRoles();

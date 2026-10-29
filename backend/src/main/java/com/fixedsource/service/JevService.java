@@ -31,6 +31,7 @@ public class JevService {
     private final String engine;
     private final double threshold;
     private final JevSettings settings;
+    private final FeatureFlags flags;
 
     @Autowired
     public JevService(RestClient.Builder builder, ObjectMapper objectMapper,
@@ -39,22 +40,28 @@ public class JevService {
                       @Value("${app.jev.engine:auto}") String engine,
                       @Value("${app.jev.threshold:0.8}") double threshold,
                       @Value("${app.jev.timeout-ms:10000}") int timeoutMs,
-                      JevSettings settings) {
-        this(buildClient(builder, baseUrl, timeoutMs), objectMapper, enabled, engine, threshold, settings);
+                      JevSettings settings, FeatureFlags flags) {
+        this(buildClient(builder, baseUrl, timeoutMs), objectMapper, enabled, engine, threshold, settings, flags);
     }
 
     public JevService(RestClient client, ObjectMapper objectMapper, boolean enabled, String engine, double threshold) {
-        this(client, objectMapper, enabled, engine, threshold, null);
+        this(client, objectMapper, enabled, engine, threshold, null, null);
     }
 
     public JevService(RestClient client, ObjectMapper objectMapper, boolean enabled, String engine,
                       double threshold, JevSettings settings) {
+        this(client, objectMapper, enabled, engine, threshold, settings, null);
+    }
+
+    public JevService(RestClient client, ObjectMapper objectMapper, boolean enabled, String engine,
+                      double threshold, JevSettings settings, FeatureFlags flags) {
         this.client = client;
         this.objectMapper = objectMapper;
         this.enabled = enabled;
         this.engine = engine;
         this.threshold = threshold;
         this.settings = settings;
+        this.flags = flags;
     }
 
     private static RestClient buildClient(RestClient.Builder builder, String baseUrl, int timeoutMs) {
@@ -70,6 +77,9 @@ public class JevService {
 
     public Map<String, Object> assess(String state, String engineOverride) {
         if (!enabled) return unavailable("JEV 未启用");
+        if (flags != null && !flags.jevAssist()) {
+            return unavailable("JEV 辅助判断已在系统设置中关闭");
+        }
         try {
             String effectiveEngine = engineOverride == null || engineOverride.isBlank() ? engine : engineOverride;
             double effectiveThreshold = settings == null ? threshold : settings.threshold();
@@ -85,7 +95,20 @@ public class JevService {
                     .body(body)
                     .retrieve()
                     .body(String.class);
-            return shape(objectMapper.readTree(raw));
+            Map<String, Object> result = shape(objectMapper.readTree(raw));
+            if (flags != null && !flags.jevAutoRoute()) {
+                result.put("routing", "review");
+                result.put("autoRouteDisabled", true);
+                for (String key : new String[]{"risk", "action", "level"}) {
+                    Object value = result.get(key);
+                    if (value instanceof Map<?, ?> map) {
+                        @SuppressWarnings("unchecked")
+                        Map<String, Object> item = (Map<String, Object>) map;
+                        item.put("routing", "review");
+                    }
+                }
+            }
+            return result;
         } catch (Exception e) {
             log.warn("JEV decide failed: {}", e.getMessage());
             return unavailable("JEV 不可用：" + e.getMessage());

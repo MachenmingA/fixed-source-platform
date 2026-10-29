@@ -8,11 +8,11 @@ import {
   Download,
   HomeFilled,
   List,
-  Lock,
   MapLocation,
   OfficeBuilding,
   Setting,
   Share,
+  Tools,
   TrendCharts,
   Warning
 } from '@element-plus/icons-vue'
@@ -62,7 +62,7 @@ export const menuGroups = [
   {
     label: '系统管理',
     items: [
-      { path: '/permissions', label: '角色权限', icon: Lock, desc: '查看角色、权限点和接口访问矩阵', perm: 'permission:view' }
+      { path: '/settings', label: '系统设置', icon: Tools, desc: '管理角色权限、功能开关与数据存储', perm: 'permission:view' }
     ]
   }
 ]

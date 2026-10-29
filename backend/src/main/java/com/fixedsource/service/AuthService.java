@@ -1,6 +1,6 @@
 package com.fixedsource.service;
 
-import com.fixedsource.security.Permissions;
+import com.fixedsource.security.PermissionStore;
 
 import org.springframework.stereotype.Service;
 
@@ -16,8 +16,10 @@ public class AuthService {
 
     private final Map<String, User> users = new LinkedHashMap<>();
     private final Map<String, User> tokens = new ConcurrentHashMap<>();
+    private final PermissionStore permissionStore;
 
-    public AuthService() {
+    public AuthService(PermissionStore permissionStore) {
+        this.permissionStore = permissionStore;
         users.put("analyst", new User("analyst", "陈分析", "analyst", "监测分析人员"));
         users.put("reviewer", new User("reviewer", "周审核", "reviewer", "审核人员"));
         users.put("inspector", new User("inspector", "李现场", "inspector", "现场核查人员"));
@@ -38,7 +40,7 @@ public class AuthService {
         result.put("name", user.name());
         result.put("role", user.role());
         result.put("roleLabel", user.roleLabel());
-        result.put("permissions", Permissions.of(user.role()));
+        result.put("permissions", permissionStore.of(user.role()));
         return result;
     }
 

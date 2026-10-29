@@ -1,6 +1,7 @@
 package com.fixedsource.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fixedsource.security.PermissionStore;
 import com.fixedsource.security.Permissions;
 import com.fixedsource.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -79,6 +80,9 @@ public class PermissionInterceptor implements HandlerInterceptor {
             rule("POST", "/api/files", Permissions.FILE_UPLOAD),
             rule("GET", "/api/jev/evaluation", Permissions.JEV_EVALUATE),
             rule("POST", "/api/jev/evaluation/apply", Permissions.JEV_TUNE),
+            rule("GET", "/api/settings", Permissions.PERMISSION_VIEW),
+            rule("PUT", "/api/settings/**", Permissions.PERMISSION_MANAGE),
+            rule("POST", "/api/settings/reset", Permissions.PERMISSION_MANAGE),
             rule("GET", "/api/permissions", Permissions.PERMISSION_VIEW)
     );
 
@@ -87,10 +91,12 @@ public class PermissionInterceptor implements HandlerInterceptor {
     );
 
     private final ObjectMapper objectMapper;
+    private final PermissionStore permissionStore;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
-    public PermissionInterceptor(ObjectMapper objectMapper) {
+    public PermissionInterceptor(ObjectMapper objectMapper, PermissionStore permissionStore) {
         this.objectMapper = objectMapper;
+        this.permissionStore = permissionStore;
     }
 
     @Override
@@ -118,7 +124,7 @@ public class PermissionInterceptor implements HandlerInterceptor {
             writeJson(response, Map.of("message", "登录已失效，请重新登录"));
             return false;
         }
-        if (Permissions.has(user.role(), required)) return true;
+        if (permissionStore.has(user.role(), required)) return true;
 
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         writeJson(response, Map.of(

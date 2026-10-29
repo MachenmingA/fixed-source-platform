@@ -15,7 +15,8 @@ const routes = [
     redirect: '/workbench',
     children: [
       { path: 'workbench', name: 'workbench', component: () => import('./views/Workbench.vue'), meta: { permission: 'workbench:view' } },
-      { path: 'permissions', name: 'permissions', component: () => import('./views/Permissions.vue'), meta: { permission: 'permission:view' } },
+      { path: 'settings', name: 'settings', component: () => import('./views/Settings.vue'), meta: { permission: 'permission:view' } },
+      { path: 'permissions', redirect: '/settings' },
       { path: 'dashboard', name: 'dashboard', component: () => import('./views/Dashboard.vue'), meta: { permission: 'dashboard:view' } },
       { path: 'cockpit', name: 'cockpit', component: () => import('./views/Cockpit.vue'), meta: { permission: 'cockpit:view' } },
       { path: 'enterprises', name: 'enterprises', component: () => import('./views/Enterprises.vue'), meta: { permission: 'enterprise:view' } },
@@ -63,12 +64,21 @@ router.beforeEach(async (to) => {
     }
   }
   if (to.meta.permission && !can(to.meta.permission)) {
-    // 未授权页面不渲染、不展示 403 提示，直接回到当前角色能进入的工作台。
-    if (!can('workbench:view')) {
-      clearAuth()
-      return { path: '/login' }
+    // 未授权页面不渲染、不展示 403 提示；优先回到当前角色可进入的第一个页面。
+    const fallbacks = [
+      { permission: 'workbench:view', path: '/workbench' },
+      { permission: 'dashboard:view', path: '/dashboard' },
+      { permission: 'event:view', path: '/events' },
+      { permission: 'task:view', path: '/tasks' },
+      { permission: 'permission:view', path: '/settings' },
+      { permission: 'mobile:task', path: '/m/tasks' }
+    ]
+    const fallback = fallbacks.find((item) => can(item.permission))
+    if (fallback && to.path !== fallback.path) {
+      return { path: fallback.path, replace: true }
     }
-    return { path: '/workbench', replace: true }
+    clearAuth()
+    return { path: '/login' }
   }
   return true
 })
