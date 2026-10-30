@@ -21,9 +21,9 @@
     </div>
 
     <div class="card" style="margin-top:18px">
-      <el-table :data="batches" v-loading="loading" style="width:100%">
+      <el-table :data="batches" v-loading="loading" style="width:100%" :row-class-name="batchRowClass" @row-click="openBatch">
         <el-table-column label="批次" min-width="200">
-          <template #header>批次<HelpTip text="一次按业务日期拉取模拟数据源的执行记录，批次号可追溯每条小时数据的来源。" /></template>
+          <template #header>批次<HelpTip text="一次按业务日期拉取模拟数据源的执行记录，批次号可追溯每条小时数据的来源；点击任意一行查看批次详情。" /></template>
           <template #default="{ row }">
             <div class="batch-no">{{ row.batchNo }}</div>
             <div class="batch-source">{{ row.source }} · {{ row.bizDate }}</div>
@@ -47,8 +47,57 @@
         <el-table-column label="开始时间" width="160" prop="startedAt" />
         <el-table-column v-if="showEndedAt" label="结束时间" width="160" prop="finishedAt" />
         <el-table-column label="说明" min-width="220" prop="message" show-overflow-tooltip />
+        <el-table-column label="" width="88" align="right">
+          <template #default="{ row }"><el-button link type="primary" @click.stop="openBatch(row)">详情 <el-icon><ArrowRight /></el-icon></el-button></template>
+        </el-table-column>
       </el-table>
+      <div v-if="!loading && !batches.length" class="empty-block"><el-icon><Download /></el-icon><span>暂无采集批次，点击右上角运行今日采集</span></div>
     </div>
+
+    <el-drawer v-model="batchVisible" size="560px" :with-header="false" destroy-on-close>
+      <div v-if="activeBatch" class="drawer-body">
+        <div class="drawer-head">
+          <div>
+            <div class="drawer-kicker">COLLECT BATCH</div>
+            <h2 class="drawer-title">{{ activeBatch.batchNo }}</h2>
+            <p class="drawer-sub">{{ activeBatch.source }} · 业务日期 {{ activeBatch.bizDate }}</p>
+          </div>
+          <el-tag :type="batchStatusMeta(activeBatch.status).type" effect="plain">{{ batchStatusMeta(activeBatch.status).label }}</el-tag>
+        </div>
+
+        <div class="detail-stat-grid">
+          <div><span>应收数据</span><b>{{ activeBatch.expectedCount || 0 }}</b><em>点位 × 污染物 × 24h</em></div>
+          <div><span>实收数据</span><b>{{ activeBatch.receivedCount || 0 }}</b><em>实际入库条数</em></div>
+          <div><span>成功</span><b class="green">{{ activeBatch.successCount || 0 }}</b><em>校验通过</em></div>
+          <div><span>失败</span><b :class="activeBatch.failedCount ? 'red' : 'green'">{{ activeBatch.failedCount || 0 }}</b><em>需补采重跑</em></div>
+        </div>
+
+        <div class="detail-section">
+          <h3>执行信息</h3>
+          <dl class="detail-list">
+            <div><dt>业务日期</dt><dd>{{ activeBatch.bizDate || '—' }}</dd></div>
+            <div><dt>数据来源</dt><dd>{{ activeBatch.source || '—' }}</dd></div>
+            <div><dt>开始时间</dt><dd>{{ activeBatch.startedAt || '—' }}</dd></div>
+            <div><dt>结束时间</dt><dd>{{ activeBatch.finishedAt || '—' }}</dd></div>
+            <div><dt>数据完整率</dt><dd>{{ completenessText }}</dd></div>
+            <div v-if="activeBatch.originalBatchNo"><dt>补采来源</dt><dd class="mono">{{ activeBatch.originalBatchNo }}</dd></div>
+            <div class="full"><dt>执行说明</dt><dd>{{ activeBatch.message || '—' }}</dd></div>
+          </dl>
+        </div>
+
+        <div class="detail-note">
+          <el-icon><InfoFilled /></el-icon>
+          <span>批次按业务日期幂等：重跑只补采缺失或失败的数据，不会重复写入。失败条数不为 0 时，先核对数据源与校验日志，再决定是否重跑。</span>
+        </div>
+
+        <div class="drawer-actions">
+          <el-button @click="goQuality"><el-icon><CircleCheck /></el-icon> 查看该日质量问题</el-button>
+          <el-button v-if="isAdmin" type="primary" :loading="rerunning" @click="rerunBatch">
+            <el-icon><RefreshRight /></el-icon> 重跑该日采集
+          </el-button>
+        </div>
+      </div>
+    </el-drawer>
 
     <div class="card card-pad" style="margin-top:18px">
       <div class="card-head">
@@ -67,7 +116,7 @@
       <div v-if="!dataSources.length" class="muted tiny">尚未配置数据源</div>
     </div>
 
-    <el-dialog v-model="sourceVisible" title="编辑数据源" width="520px" destroy-on-close>
+    <el-dialog v-model="sourceVisible" title="编辑数据源" width="520px" append-to-body destroy-on-close>
       <el-form v-if="editingSource" label-position="top">
         <el-form-item label="数据源名称"><el-input v-model="editingSource.name" disabled /></el-form-item>
         <el-form-item label="接口地址"><el-input v-model="editingSource.baseUrl" /></el-form-item>
@@ -98,12 +147,14 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { CircleCheck, Edit, Refresh, VideoPlay } from '@element-plus/icons-vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowRight, CircleCheck, Edit, InfoFilled, Refresh, RefreshRight, VideoPlay } from '@element-plus/icons-vue'
 import api from '../api'
 import HelpTip from '../components/HelpTip.vue'
 import { can } from '../store'
 
+const route = useRoute()
 const loading = ref(false)
 const showEndedAt = ref(window.innerWidth >= 1440)
 
@@ -117,6 +168,31 @@ const dataSources = ref([])
 const sourceVisible = ref(false)
 const editingSource = ref(null)
 const isAdmin = can('collect:run')
+const batchVisible = ref(false)
+const activeBatch = ref(null)
+const rerunning = ref(false)
+const focusBatchNo = ref(String(route.query.batchNo || ''))
+let focusApplied = false
+
+const completenessText = computed(() => {
+  const expected = Number(activeBatch.value?.expectedCount || 0)
+  const received = Number(activeBatch.value?.receivedCount || 0)
+  if (!expected) return '—'
+  return `${((received * 100) / expected).toFixed(1)}%（${received} / ${expected}）`
+})
+
+function batchStatusMeta(status) {
+  return {
+    SUCCESS: { label: '成功', type: 'success' },
+    RUNNING: { label: '运行中', type: 'warning' },
+    PARTIAL: { label: '部分成功', type: 'warning' },
+    FAILED: { label: '失败', type: 'danger' }
+  }[status] || { label: status || '未知', type: 'info' }
+}
+
+function batchRowClass({ row }) {
+  return focusBatchNo.value && row.batchNo === focusBatchNo.value ? 'focus-row' : ''
+}
 
 const latest = computed(() => batches.value[0] || {})
 const cards = computed(() => [
@@ -129,10 +205,63 @@ const cards = computed(() => [
 async function load() {
   loading.value = true
   try {
-    const { data } = await api.get('/collect-batches', { params: { limit: 40 } })
+    const { data } = await api.get('/collect-batches', { params: { limit: focusBatchNo.value ? 100 : 40 } })
     batches.value = data
+    if (focusBatchNo.value && !focusApplied) {
+      focusApplied = true
+      const found = batches.value.find((item) => item.batchNo === focusBatchNo.value)
+      if (found) {
+        openBatch(found)
+      } else {
+        const bizDate = String(route.query.bizDate || '')
+        const sameDay = bizDate ? batches.value.find((item) => item.bizDate === bizDate) : null
+        if (sameDay) {
+          focusBatchNo.value = sameDay.batchNo
+          ElMessage.info('该质量问题来自初始化质量检查，已定位到同一业务日的采集批次')
+          openBatch(sameDay)
+        } else {
+          ElMessage.info('最近批次中没有该批次号，请按业务日期核对')
+        }
+      }
+    }
   } finally {
     loading.value = false
+  }
+}
+
+async function openBatch(row) {
+  activeBatch.value = row
+  batchVisible.value = true
+  try {
+    const { data } = await api.get(`/collect-batches/${row.id}`)
+    if (data) activeBatch.value = data
+  } catch (error) {
+    // 列表数据已足够展示，详情接口失败时保留当前内容
+  }
+}
+
+const router = useRouter()
+
+function goQuality() {
+  if (!activeBatch.value?.bizDate) return
+  router.push({ path: '/data-quality', query: { startDate: activeBatch.value.bizDate, endDate: activeBatch.value.bizDate } })
+}
+
+async function rerunBatch() {
+  if (!activeBatch.value?.bizDate) return
+  await ElMessageBox.confirm(
+    `将按业务日期 ${activeBatch.value.bizDate} 重新采集，已入库且校验通过的记录不会重复写入。是否继续？`,
+    '重跑采集批次',
+    { type: 'warning', confirmButtonText: '开始重跑' }
+  )
+  rerunning.value = true
+  try {
+    const { data } = await api.post('/collect-batches', { bizDate: activeBatch.value.bizDate })
+    ElMessage.success(`重跑完成：${data.batchNo}，接收 ${data.receivedCount} 条`)
+    batchVisible.value = false
+    await load()
+  } finally {
+    rerunning.value = false
   }
 }
 
@@ -217,4 +346,29 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncMoreColumns))
   .batch-grid { grid-template-columns: 1fr 1fr; }
   .contract { grid-template-columns: 1fr; }
 }
+
+.drawer-body { padding: 4px 4px 24px; }
+.drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.drawer-kicker { color: #96a9b5; font-family: "Cascadia Code", Consolas, monospace; font-size: 8px; letter-spacing: 1.4px; }
+.drawer-title { margin: 6px 0 0; font-size: 19px; color: var(--ink); word-break: break-all; }
+.drawer-sub { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.detail-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-top: 16px; }
+.detail-stat-grid > div { padding: 11px 12px; border: 1px solid #edf3f6; border-radius: 11px; background: #f9fcfe; }
+.detail-stat-grid span { display: block; color: var(--muted); font-size: 9px; }
+.detail-stat-grid b { display: block; margin-top: 5px; color: var(--ink); font-size: 19px; line-height: 1; }
+.detail-stat-grid em { display: block; margin-top: 4px; color: var(--muted-2); font-size: 8px; font-style: normal; }
+.green { color: #16a34a !important; }
+.red { color: #dc2626 !important; }
+.detail-section { margin-top: 18px; }
+.detail-section h3 { margin: 0 0 10px; color: var(--ink); font-size: 12px; }
+.detail-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 0; }
+.detail-list > div { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 9px; background: #fafcfd; }
+.detail-list > div.full { grid-column: 1 / -1; }
+.detail-list dt { color: var(--muted-2); font-size: 9px; }
+.detail-list dd { margin: 0; color: var(--ink-2); font-size: 11px; line-height: 1.6; word-break: break-all; }
+.detail-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 16px; padding: 10px 12px; border-radius: 10px; background: #f3fbf9; color: #4c7b74; font-size: 10px; line-height: 1.7; }
+.detail-note .el-icon { margin-top: 2px; flex-shrink: 0; }
+.drawer-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+:deep(.el-table__row) { cursor: pointer; }
+:deep(.focus-row) { background: #f2fbf9; }
 </style>

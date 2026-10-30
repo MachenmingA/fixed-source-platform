@@ -33,7 +33,8 @@ public class MonitoringController {
     public Map<String, Object> analysis(@RequestParam String enterpriseId,
                                         @RequestParam(required = false) String pointId,
                                         @RequestParam(required = false) String pollutantCode,
-                                        @RequestParam(defaultValue = "7") int days) {
+                                        @RequestParam(defaultValue = "7") int days,
+                                        @RequestParam(required = false) String endDate) {
         int windowDays = Math.min(30, Math.max(1, days));
         Map<String, Object> result = emptyResult(enterpriseId, windowDays);
 
@@ -96,7 +97,12 @@ public class MonitoringController {
         Object latestValue = maxRows.isEmpty() ? null : pick(maxRows.get(0), "latestDate", "LATESTDATE");
         if (latestValue == null) return result;
 
-        LocalDate latestDate = LocalDate.parse(String.valueOf(latestValue));
+        LocalDate dataMaxDate = LocalDate.parse(String.valueOf(latestValue));
+        LocalDate latestDate = dataMaxDate;
+        if (endDate != null && !endDate.isBlank()) {
+            LocalDate requestedEnd = LocalDate.parse(endDate);
+            if (!requestedEnd.isAfter(dataMaxDate)) latestDate = requestedEnd;
+        }
         LocalDate startDate = latestDate.minusDays(windowDays - 1L);
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT FORMATDATETIME(monitor_time,'yyyy-MM-dd') AS bizDate,
@@ -111,6 +117,7 @@ public class MonitoringController {
                 Timestamp.valueOf(latestDate.plusDays(1).atStartOfDay()));
 
         result.put("latestDate", latestDate.toString());
+        result.put("dataMaxDate", dataMaxDate.toString());
         result.put("startDate", startDate.toString());
         result.put("rowCount", rows.size());
 

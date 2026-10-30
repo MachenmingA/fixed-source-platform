@@ -181,6 +181,7 @@ public class SeedService {
                     "AppKey/HMAC", true, "v1", "独立模拟源，后续可切换真实监测平台接口");
         }
         boolean todaySeeded = ensureTodayData();
+        ensureDispatchOutbox();
         int labels = labelService.syncRange(today.minusDays(historyDays), today);
         int dq = dataQualityService.backfill(today.minusDays(30), today);
         Integer runs = jdbc.queryForObject("SELECT COUNT(*) FROM backtest_run", Integer.class);
@@ -188,6 +189,36 @@ public class SeedService {
             backtestService.run(today.minusDays(7), today, "system");
         }
         log.info("Supplemental data ready: todaySeeded={}, labels={}, dataQualityIssues={}", todaySeeded, labels, dq);
+    }
+
+    /**
+     * 历史任务在种子里直接写了 dispatched_at，没有对应 outbox 消息；
+     * 启动时按任务补齐，保证集成对账页和任务详情能看到可追溯的下发记录。
+     */
+    private void ensureDispatchOutbox() {
+        List<Map<String, Object>> tasks = jdbc.queryForList("""
+                SELECT t.id, t.task_no AS taskNo, t.dispatched_at AS dispatchedAt
+                FROM inspection_task t
+                WHERE t.dispatched_at IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM dispatch_outbox o WHERE o.task_id=t.id)
+                ORDER BY t.id
+                """);
+        int created = 0;
+        for (Map<String, Object> row : tasks) {
+            long taskId = ((Number) row.get("id")).longValue();
+            String taskNo = String.valueOf(row.get("taskNo"));
+            Timestamp dispatchedAt = (Timestamp) row.get("dispatchedAt");
+            jdbc.update("""
+                    INSERT INTO dispatch_outbox(message_no,task_id,task_no,target,status,retry_count,
+                        request_json,response_json,created_at,updated_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)
+                    """, "MSG-SEED-" + taskId, taskId, taskNo, "mobile-h5", "SENT", 0,
+                    "{\"taskNo\":\"" + taskNo + "\",\"target\":\"mobile-h5\",\"source\":\"seed-backfill\"}",
+                    "{\"accepted\":true,\"receiptNo\":\"RCP-" + taskId + "\"}",
+                    dispatchedAt, dispatchedAt);
+            created++;
+        }
+        if (created > 0) log.info("Dispatch outbox backfilled for {} dispatched tasks", created);
     }
 
     private void ensureDataHubData() {
@@ -361,18 +392,6 @@ public class SeedService {
         for (MockSourceService.PollutantDef p : MockSourceService.POLLUTANTS) {
             jdbc.update("INSERT INTO pollutant(code,name,unit,limit_value,standard_ref) VALUES (?,?,?,?,?)",
                     p.code(), p.name(), p.unit(), p.limit(), p.standardRef());
-        }
-        String[][] rules = {
-                {"R001", "浓度超限", "超限类", "1 小时", "1", "value > limit", "true", "v1.0", "实测浓度超过适用限值，按污染物和排放口径配置"},
-                {"R002", "数据缺失", "数据质量类", "24 小时", "24", "missing >= 3", "true", "v1.0", "窗口内有效小时数不足，连续缺失达到 3 小时"},
-                {"R003", "连续恒值", "数据质量类", "24 小时", "24", "constant >= 6h", "true", "v1.0", "连续 6 小时及以上数值完全相同且非零"},
-                {"R004", "异常突变", "数据质量类", "24 小时", "24", "abs(change) >= 100%", "true", "v1.0", "相邻小时变化率达到 100%"},
-                {"R005", "状态不一致", "状态一致性类", "1 小时", "1", "status in (FAULT,STOP) and value > 0", "true", "v1.0", "停运、故障、校准等状态与排放数值矛盾"},
-                {"R006", "多参数联动", "关联规则类", "24 小时", "24", "joint change", "false", "v0.9", "相邻窗口内多参数联动变化，首期不启用"}
-        };
-        for (String[] r : rules) {
-            jdbc.update("INSERT INTO rule_config(rule_code,name,category,granularity,window_hours,threshold_expr,enabled,version,description) VALUES (?,?,?,?,?,?,?,?,?)",
-                    r[0], r[1], r[2], r[3], Integer.parseInt(r[4]), r[5], Boolean.parseBoolean(r[6]), r[7], r[8]);
         }
     }
 

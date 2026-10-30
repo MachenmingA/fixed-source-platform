@@ -317,10 +317,10 @@ const eventStats = computed(() => [
 const drawer = ref(false)
 const detail = ref(null)
 const filters = reactive({
-  keyword: '',
-  status: '',
-  priority: '',
-  enterpriseId: route.query.enterpriseId || ''
+  keyword: String(route.query.keyword || ''),
+  status: String(route.query.status || ''),
+  priority: String(route.query.priority || ''),
+  enterpriseId: String(route.query.enterpriseId || '')
 })
 const selectedEvents = ref([])
 const splitSelected = ref([])

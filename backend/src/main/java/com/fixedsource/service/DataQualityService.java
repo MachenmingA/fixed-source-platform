@@ -105,8 +105,10 @@ public class DataQualityService {
                 WHERE monitor_date >= ? AND monitor_date <= ? GROUP BY issue_type ORDER BY count DESC
                 """, Date.valueOf(start), Date.valueOf(end)));
         result.put("byPoint", jdbc.queryForList("""
-                SELECT point_id AS pointId, COUNT(*) AS count FROM data_quality_issue
-                WHERE monitor_date >= ? AND monitor_date <= ? GROUP BY point_id ORDER BY count DESC LIMIT 10
+                SELECT q.point_id AS pointId, p.point_name AS pointName, COUNT(*) AS count
+                FROM data_quality_issue q LEFT JOIN monitor_point p ON p.id=q.point_id
+                WHERE q.monitor_date >= ? AND q.monitor_date <= ?
+                GROUP BY q.point_id, p.point_name ORDER BY count DESC LIMIT 10
                 """, Date.valueOf(start), Date.valueOf(end)));
         return result;
     }

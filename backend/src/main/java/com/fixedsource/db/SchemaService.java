@@ -92,6 +92,21 @@ public class SchemaService {
                     description VARCHAR(512)
                 )
                 """);
+        for (String ddl : new String[]{
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS risk_type VARCHAR(32)",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS auto_judge BOOLEAN DEFAULT TRUE",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS legal_basis VARCHAR(1000)",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS standard_ref VARCHAR(512)",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS evidence_required VARCHAR(1000)",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS exclusion_conditions VARCHAR(1000)",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS disposition VARCHAR(1000)",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS severity_default VARCHAR(12)",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS confidence_base INT DEFAULT 60",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS data_deps VARCHAR(512)",
+                "ALTER TABLE rule_config ADD COLUMN IF NOT EXISTS sort_no INT DEFAULT 999"
+        }) {
+            jdbc.execute(ddl);
+        }
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS clue (
                     id BIGINT AUTO_INCREMENT PRIMARY KEY,

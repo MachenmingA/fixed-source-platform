@@ -48,7 +48,7 @@
     </div>
 
     <div class="card">
-      <el-table :data="tasks" v-loading="loading" style="width:100%">
+      <el-table :data="tasks" v-loading="loading" style="width:100%" @row-click="openDetail">
         <el-table-column label="任务" min-width="280">
           <template #header>
             任务
@@ -86,17 +86,17 @@
         </el-table-column>
         <el-table-column label="操作" width="260" align="right">
           <template #default="{ row }">
-            <el-button v-if="can('task:manage') && row.status === 'PENDING_DISPATCH'" size="small" type="success" @click="dispatchTask(row)">
+            <el-button v-if="can('task:manage') && row.status === 'PENDING_DISPATCH'" size="small" type="success" @click.stop="dispatchTask(row)">
               下发
               <span @click.stop><HelpTip text="推送到移动 H5 / Android 现场端；任务先写入下发队列（outbox），失败会自动重试。" /></span>
             </el-button>
-            <el-button v-if="can('task:manage') && ['DISPATCHED','IN_PROGRESS'].includes(row.status)" size="small" @click="urgeTask(row)">督办</el-button>
-            <el-button v-if="can('task:feedback') && ['DISPATCHED','IN_PROGRESS','FEEDBACK'].includes(row.status)" size="small" type="primary" plain @click="openFeedback(row)">
+            <el-button v-if="can('task:manage') && ['DISPATCHED','IN_PROGRESS'].includes(row.status)" size="small" @click.stop="urgeTask(row)">督办</el-button>
+            <el-button v-if="can('task:feedback') && ['DISPATCHED','IN_PROGRESS','FEEDBACK'].includes(row.status)" size="small" type="primary" plain @click.stop="openFeedback(row)">
               反馈
               <span @click.stop><HelpTip text="填写现场核查结果与附件即现场回执；与下发回执不一致时，会在集成对账中记为差异。" /></span>
             </el-button>
-            <el-button v-if="can('task:manage') && row.status === 'FEEDBACK'" size="small" type="success" plain @click="closeTask(row)">关闭</el-button>
-            <el-button size="small" link @click="openFeedback(row)">查看</el-button>
+            <el-button v-if="can('task:manage') && row.status === 'FEEDBACK'" size="small" type="success" plain @click.stop="closeTask(row)">关闭</el-button>
+            <el-button size="small" link @click.stop="openDetail(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -157,7 +157,108 @@
       </section>
     </div>
 
-    <el-dialog v-model="feedbackVisible" title="现场核查反馈" width="560px" destroy-on-close>
+    <el-drawer v-model="detailVisible" size="640px" :with-header="false" destroy-on-close>
+      <div v-if="detail" class="task-detail" v-loading="detailLoading">
+        <div class="detail-head">
+          <div>
+            <div class="detail-kicker">INSPECTION TASK</div>
+            <h2>{{ detail.title }}</h2>
+            <p><span class="mono">{{ detail.taskNo }}</span> · {{ detail.enterpriseName }}</p>
+          </div>
+          <el-tag :type="statusMeta(detail.status).type" effect="plain">{{ statusMeta(detail.status).label }}</el-tag>
+        </div>
+
+        <div class="detail-stat-grid">
+          <div><span>执行人</span><b>{{ detail.assignee || '待分配' }}</b><em>SLA {{ detail.slaHours || 24 }}h</em></div>
+          <div><span>截止时间</span><b :class="{ overdue: detail.status !== 'CLOSED' && isOverdue(detail.dueAt) }">{{ detail.dueAt || '—' }}</b><em>{{ detail.status === 'CLOSED' ? '已关闭' : isOverdue(detail.dueAt) ? '已超时' : '按 SLA 计算' }}</em></div>
+          <div><span>督办次数</span><b>{{ detail.urgeCount || 0 }}</b><em>人工提醒现场</em></div>
+          <div><span>外部单号</span><b class="mono">{{ detail.externalNo || '—' }}</b><em>移动端回执关联</em></div>
+        </div>
+
+        <div class="detail-section">
+          <h3>任务时间线</h3>
+          <div class="task-timeline">
+            <div v-for="(step, index) in detailTimeline" :key="step.label" class="timeline-item" :class="{ done: step.done }">
+              <span class="timeline-dot">{{ index + 1 }}</span>
+              <div>
+                <b>{{ step.label }}</b>
+                <em>{{ step.time || step.hint }}</em>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="detail.clue" class="detail-section">
+          <div class="section-title-row">
+            <h3>关联线索与证据</h3>
+            <el-button link type="primary" @click="goEvent">查看一案一档 <el-icon><ArrowRight /></el-icon></el-button>
+          </div>
+          <div class="clue-card">
+            <div class="clue-top">
+              <div>
+                <b>{{ detail.clue.ruleCode }} · {{ detail.clue.ruleName }}</b>
+                <span>{{ detail.clue.pointName }} · {{ detail.clue.pollutantName }}</span>
+              </div>
+              <el-tag size="small" :type="severityMeta(detail.clue.severity).type" effect="plain">{{ severityMeta(detail.clue.severity).label }}</el-tag>
+            </div>
+            <div class="clue-grid">
+              <div><span>触发值</span><b>{{ detail.clue.triggerValue ?? '—' }}</b></div>
+              <div><span>阈值</span><b>{{ detail.clue.thresholdValue ?? '—' }}</b></div>
+              <div><span>可信度</span><b>{{ detail.clue.credibility ?? '—' }}</b></div>
+              <div><span>AI 状态</span><b>{{ aiStatusLabel(detail.clue.aiStatus) }}</b></div>
+              <div class="wide"><span>命中时段</span><b>{{ detail.clue.startTime }} — {{ detail.clue.endTime }}</b></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <h3>现场反馈</h3>
+          <div v-if="detail.feedback" class="feedback-card">
+            <div class="feedback-top">
+              <el-tag size="small" :type="feedbackMeta(detail.feedback.result).type" effect="plain">
+                {{ feedbackMeta(detail.feedback.result).label }}
+              </el-tag>
+              <span>{{ detail.feedback.inspector || '—' }} · {{ detail.feedback.submittedAt }}</span>
+            </div>
+            <div class="feedback-row"><span>发现问题</span><p>{{ detail.feedback.problem || '—' }}</p></div>
+            <div class="feedback-row"><span>处置情况</span><p>{{ detail.feedback.disposal || '—' }}</p></div>
+            <div v-if="detail.feedback.watermark" class="feedback-watermark">水印：{{ detail.feedback.watermark }}</div>
+            <a v-if="detail.feedback.attachmentUrl" class="attachment-link" :href="detail.feedback.attachmentUrl" target="_blank">打开现场附件</a>
+          </div>
+          <div v-else class="detail-empty">现场尚未提交反馈{{ detail.status === 'FEEDBACK' ? '（状态待刷新）' : '' }}</div>
+        </div>
+
+        <div class="detail-section">
+          <div class="section-title-row">
+            <h3>下发消息</h3>
+            <el-button link type="primary" @click="goIntegration">集成对账 <el-icon><ArrowRight /></el-icon></el-button>
+          </div>
+          <div v-if="detailOutbox.length" class="outbox-list">
+            <div v-for="msg in detailOutbox" :key="msg.id" class="outbox-row">
+              <div>
+                <b class="mono">{{ msg.messageNo }}</b>
+                <em>{{ msg.createdAt }} · 目标 {{ msg.target }}</em>
+              </div>
+              <div class="outbox-side">
+                <el-tag size="small" :type="msg.status === 'SENT' ? 'success' : msg.status === 'FAILED' ? 'danger' : 'warning'">{{ msg.status }}</el-tag>
+                <small>重试 {{ msg.retryCount || 0 }}</small>
+              </div>
+            </div>
+          </div>
+          <div v-else class="detail-empty">该任务还没有下发消息，下发后会写入 outbox 并可追溯回执。</div>
+        </div>
+
+        <div class="detail-actions">
+          <el-button @click="goEnterprise">企业画像</el-button>
+          <el-button v-if="can('task:feedback') && ['DISPATCHED','IN_PROGRESS','FEEDBACK'].includes(detail.status)" type="primary" plain @click="openFeedback(detail)">填写反馈</el-button>
+          <el-button v-if="can('task:manage') && detail.status === 'PENDING_DISPATCH'" type="success" @click="dispatchTask(detail)">下发任务</el-button>
+          <el-button v-if="can('task:manage') && ['DISPATCHED','IN_PROGRESS'].includes(detail.status)" @click="urgeTask(detail)">督办</el-button>
+          <el-button v-if="can('task:manage') && detail.status === 'FEEDBACK'" type="success" @click="closeTask(detail)">审核关闭</el-button>
+        </div>
+      </div>
+    </el-drawer>
+
+    <el-dialog v-model="feedbackVisible" title="现场核查反馈" width="560px" append-to-body destroy-on-close>
       <div v-if="activeTask" class="feedback-head">
         <div>
           <div class="feedback-title">{{ activeTask.title }}</div>
@@ -204,19 +305,29 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ChatLineRound, CircleCheck, Iphone, Refresh, Search, Tickets, Upload, VideoPlay } from '@element-plus/icons-vue'
+import { ArrowRight, ChatLineRound, CircleCheck, Iphone, Refresh, Search, Tickets, Upload, VideoPlay } from '@element-plus/icons-vue'
 import api from '../api'
 import HelpTip from '../components/HelpTip.vue'
 import { auth, can } from '../store'
-import { statusMeta } from '../utils/labels'
+import { severityMeta, statusMeta } from '../utils/labels'
 
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
 const tasks = ref([])
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detail = ref(null)
+const detailOutbox = ref([])
 const feedbackVisible = ref(false)
 const submitting = ref(false)
 const activeTask = ref(null)
-const filters = reactive({ keyword: '', status: '' })
+const filters = reactive({
+  keyword: String(route.query.keyword || ''),
+  status: String(route.query.status || '')
+})
 const feedback = reactive({ result: 'NORMAL', problem: '', disposal: '', attachmentUrl: '', watermark: '' })
 const uploadHeaders = computed(() => ({ 'X-Token': auth.token }))
 
@@ -249,6 +360,70 @@ const closureRingStyle = computed(() => ({
   background: `conic-gradient(#22a98e ${closureRate.value}%, #eaf2f4 ${closureRate.value}% 100%)`
 }))
 
+const detailTimeline = computed(() => {
+  const task = detail.value
+  if (!task) return []
+  return [
+    { label: '任务创建', time: task.createdAt, done: true, hint: '线索确认后生成核查任务' },
+    { label: '下发移动端', time: task.dispatchedAt, done: !!task.dispatchedAt, hint: '写入 outbox 并推送现场' },
+    { label: '现场反馈', time: task.feedbackAt, done: !!task.feedbackAt, hint: '现场取证与处置结果回写' },
+    { label: '审核关闭', time: task.closedAt, done: task.status === 'CLOSED', hint: '核对反馈后关闭并刷新画像' }
+  ]
+})
+
+function isOverdue(dueAt) {
+  if (!dueAt) return false
+  const time = new Date(String(dueAt).replace(' ', 'T')).getTime()
+  return Number.isFinite(time) && time < Date.now()
+}
+
+function aiStatusLabel(status) {
+  return { DONE: '已研判', NONE: '未研判', PENDING: '研判中', FAILED: '研判失败', REFUSED: '无依据拒答' }[status] || status || '—'
+}
+
+function feedbackMeta(result) {
+  return {
+    ISSUE: { label: '发现问题', type: 'danger' },
+    NORMAL: { label: '未发现问题', type: 'success' },
+    '属实': { label: '发现问题', type: 'danger' },
+    '部分属实': { label: '部分属实', type: 'warning' },
+    '不属实': { label: '未发现问题', type: 'success' }
+  }[result] || { label: result || '已反馈', type: 'info' }
+}
+
+function goEvent() {
+  if (detail.value?.eventId) router.push(`/events/${detail.value.eventId}`)
+}
+
+function goEnterprise() {
+  if (detail.value?.enterpriseId) router.push(`/enterprises/${detail.value.enterpriseId}`)
+}
+
+function goIntegration() {
+  router.push('/integration')
+}
+
+async function openDetail(row) {
+  if (!row?.id) return
+  detailVisible.value = true
+  detailLoading.value = true
+  try {
+    const [taskRes, outboxRes] = await Promise.all([
+      api.get(`/inspection-tasks/${row.id}`),
+      api.get('/integration/outbox', { params: { limit: 100 } })
+    ])
+    detail.value = taskRes.data
+    detailOutbox.value = (outboxRes.data || []).filter((item) => String(item.taskId) === String(row.id))
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+async function refreshDetail() {
+  if (!detailVisible.value || !detail.value?.id) return
+  await openDetail(detail.value)
+}
+
 function openMobile() {
   window.open('/m/tasks', '_blank')
 }
@@ -263,8 +438,11 @@ function statusClass(status) {
 async function load() {
   loading.value = true
   try {
-    const { data } = await api.get('/inspection-tasks', { params: filters })
-    tasks.value = data
+    const statuses = String(filters.status || '').split(',').map((item) => item.trim()).filter(Boolean)
+    const params = { keyword: filters.keyword }
+    if (statuses.length === 1) params.status = statuses[0]
+    const { data } = await api.get('/inspection-tasks', { params })
+    tasks.value = statuses.length > 1 ? data.filter((item) => statuses.includes(item.status)) : data
   } finally {
     loading.value = false
   }
@@ -274,12 +452,14 @@ async function dispatchTask(row) {
   await api.post(`/inspection-tasks/${row.id}/dispatch`)
   ElMessage.success('任务已下发到移动端')
   await load()
+  await refreshDetail()
 }
 
 async function urgeTask(row) {
   await api.post(`/inspection-tasks/${row.id}/urge`)
   ElMessage.success('督办已发送')
   await load()
+  await refreshDetail()
 }
 
 async function openFeedback(row) {
@@ -312,6 +492,7 @@ async function submitFeedback() {
     ElMessage.success('反馈已提交')
     feedbackVisible.value = false
     await load()
+    await refreshDetail()
   } finally {
     submitting.value = false
   }
@@ -322,9 +503,17 @@ async function closeTask(row) {
   await api.post(`/inspection-tasks/${row.id}/close`)
   ElMessage.success('任务已关闭')
   await load()
+  await refreshDetail()
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  const taskNo = String(route.query.taskNo || '')
+  if (!taskNo) return
+  const found = tasks.value.find((item) => item.taskNo === taskNo)
+  if (found) openDetail(found)
+  else ElMessage.info('当前筛选条件下没有找到该任务')
+})
 </script>
 
 <style scoped>
@@ -487,5 +676,58 @@ onMounted(load)
 @media (max-width: 700px) {
   .mobile-bridge-card { align-items: flex-start; flex-direction: column; }
   .phone-mock { display: none; }
+}
+
+:deep(.el-table__row) { cursor: pointer; }
+.task-detail { padding: 4px 4px 26px; }
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+.detail-kicker { color: #96a9b5; font-family: "Cascadia Code", Consolas, monospace; font-size: 8px; letter-spacing: 1.4px; }
+.detail-head h2 { margin: 6px 0 0; color: var(--ink); font-size: 18px; line-height: 1.4; }
+.detail-head p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.detail-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.detail-stat-grid > div { padding: 10px 11px; border: 1px solid #edf3f6; border-radius: 10px; background: #f9fcfe; }
+.detail-stat-grid span { display: block; color: var(--muted-2); font-size: 9px; }
+.detail-stat-grid b { display: block; margin-top: 5px; color: var(--ink); font-size: 13px; word-break: break-all; }
+.detail-stat-grid b.overdue { color: #b2413a; }
+.detail-stat-grid em { display: block; margin-top: 3px; color: var(--muted-2); font-size: 8px; font-style: normal; }
+.detail-section { margin-top: 20px; }
+.detail-section h3 { margin: 0 0 10px; color: var(--ink); font-size: 12px; }
+.section-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.section-title-row h3 { margin: 0; }
+.task-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.timeline-item { position: relative; display: flex; gap: 8px; padding: 10px; border: 1px dashed #e3ebf1; border-radius: 10px; background: #fbfdfe; }
+.timeline-item.done { border-style: solid; border-color: #cfe9e3; background: #f6fcf9; }
+.timeline-dot { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #eef3f7; color: #8a99ad; font-size: 9px; font-weight: 700; }
+.timeline-item.done .timeline-dot { background: #168779; color: #fff; }
+.timeline-item b { display: block; color: var(--ink-2); font-size: 10px; }
+.timeline-item em { display: block; margin-top: 3px; color: var(--muted-2); font-size: 8px; font-style: normal; line-height: 1.5; }
+.clue-card { border: 1px solid #edf3f6; border-radius: 11px; background: #fbfdfe; padding: 12px; }
+.clue-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.clue-top b { display: block; color: var(--ink); font-size: 12px; }
+.clue-top span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.clue-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.clue-grid > div { padding: 7px 9px; border-radius: 8px; background: #f3f8fb; }
+.clue-grid > div.wide { grid-column: span 2; }
+.clue-grid span { display: block; color: var(--muted-2); font-size: 8px; }
+.clue-grid b { display: block; margin-top: 3px; color: var(--ink-2); font-size: 10px; }
+.feedback-card { padding: 12px; border: 1px solid #e5f0ed; border-radius: 11px; background: #f7fcfa; }
+.feedback-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.feedback-top span { color: var(--muted); font-size: 9px; }
+.feedback-row { display: flex; gap: 10px; margin-top: 9px; font-size: 10px; }
+.feedback-row span { flex: 0 0 56px; color: var(--muted-2); }
+.feedback-row p { margin: 0; color: var(--ink-2); line-height: 1.65; }
+.feedback-watermark { margin-top: 9px; padding-top: 8px; border-top: 1px dashed #dbeae5; color: var(--muted); font-size: 9px; }
+.attachment-link { display: inline-block; margin-top: 9px; color: var(--teal-dark); font-size: 10px; font-weight: 600; }
+.detail-empty { padding: 16px; border: 1px dashed #e3ebf1; border-radius: 10px; color: var(--muted-2); font-size: 10px; text-align: center; background: #fbfdfe; }
+.outbox-list { display: flex; flex-direction: column; gap: 7px; }
+.outbox-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border: 1px solid #edf3f6; border-radius: 9px; background: #fbfdfe; }
+.outbox-row b { display: block; color: var(--ink-2); font-size: 10px; }
+.outbox-row em { display: block; margin-top: 3px; color: var(--muted); font-size: 8px; font-style: normal; }
+.outbox-side { display: flex; align-items: center; gap: 8px; }
+.outbox-side small { color: var(--muted-2); font-size: 8px; }
+.detail-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 720px) {
+  .detail-stat-grid, .clue-grid { grid-template-columns: 1fr 1fr; }
+  .task-timeline { grid-template-columns: 1fr 1fr; }
 }
 </style>

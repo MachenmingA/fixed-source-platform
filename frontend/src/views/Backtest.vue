@@ -42,7 +42,7 @@
 
     <div class="grid-2 backtest-split" style="margin-top:18px">
       <div class="card card-pad">
-        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 分规则指标<HelpTip text="按 R001–R005 拆分的精确率、召回率与 F1，用来定位哪条规则偏误报或偏漏报。" /></h3><span class="soft-pill">R001—R005</span></div>
+        <div class="card-head"><h3 class="card-title"><span class="dot"></span> 分规则指标<HelpTip text="按规则编码拆分的精确率、召回率与 F1，用来定位哪条规则偏误报或偏漏报。" /></h3><span class="soft-pill">规则回测</span></div>
         <EChart :option="ruleOption" height="300px" />
       </div>
       <div class="card card-pad">
@@ -72,7 +72,7 @@
 
     <div class="card card-pad" style="margin-top:18px">
       <div class="card-head"><h3 class="card-title"><span class="dot"></span> 回测记录</h3><span class="soft-pill">保存批次可追溯</span></div>
-      <el-table :data="runs" style="width:100%" @row-click="viewRun">
+      <el-table :data="runs" style="width:100%" @row-click="openRun">
         <el-table-column label="批次" min-width="190">
           <template #default="{ row }"><span class="mono">{{ row.runNo }}</span><div class="run-sub">{{ row.createdBy }} · {{ row.createdAt }}</div></template>
         </el-table-column>
@@ -89,9 +89,59 @@
         <el-table-column label="P / R / F1" width="150" align="center">
           <template #default="{ row }">{{ pct(row.precision) }} / {{ pct(row.recall) }} / <b>{{ pct(row.f1) }}</b></template>
         </el-table-column>
-        <el-table-column label="" width="70" align="right"><template #default><el-button link type="primary">载入</el-button></template></el-table-column>
+        <el-table-column label="" width="120" align="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click.stop="openRun(row)">详情</el-button>
+            <el-button link @click.stop="applyRunRow(row)">载入</el-button>
+          </template>
+        </el-table-column>
       </el-table>
     </div>
+
+    <el-dialog v-model="runVisible" title="回测批次详情" width="760px" top="6vh" append-to-body destroy-on-close>
+      <div v-if="activeRun" class="run-detail" v-loading="runLoading">
+        <div class="run-detail-head">
+          <div>
+            <div class="run-no">{{ activeRun.runNo }}</div>
+            <p>{{ activeRun.startDate }} 至 {{ activeRun.endDate }} · {{ activeRun.createdBy }} · {{ activeRun.createdAt }}</p>
+          </div>
+          <span class="soft-pill">规则版本 {{ activeRun.ruleVersion }}</span>
+        </div>
+
+        <div class="run-detail-stats">
+          <div><span>真值标签</span><b>{{ activeRun.totalLabels || 0 }}</b></div>
+          <div><span>规则命中</span><b>{{ activeRun.detectedCount || 0 }}</b></div>
+          <div><span>TP</span><b class="green">{{ activeRun.truePositive || 0 }}</b></div>
+          <div><span>FP</span><b class="red">{{ activeRun.falsePositive || 0 }}</b></div>
+          <div><span>FN</span><b class="amber">{{ activeRun.falseNegative || 0 }}</b></div>
+          <div><span>P / R / F1</span><b>{{ pct(activeRun.precision) }} / {{ pct(activeRun.recall) }} / {{ pct(activeRun.f1) }}</b></div>
+        </div>
+
+        <div class="detail-section">
+          <h3>分规则指标</h3>
+          <el-table :data="activeRun.metrics?.byRule || []" size="small" style="width:100%">
+            <el-table-column label="规则" min-width="150">
+              <template #default="{ row }"><b>{{ row.ruleCode }}</b><span class="rule-sub">{{ row.ruleName }}</span></template>
+            </el-table-column>
+            <el-table-column label="标签" width="64" align="center" prop="labels" />
+            <el-table-column label="命中" width="64" align="center" prop="detected" />
+            <el-table-column label="TP" width="60" align="center" prop="tp" />
+            <el-table-column label="FP" width="60" align="center" prop="fp" />
+            <el-table-column label="FN" width="60" align="center" prop="fn" />
+            <el-table-column label="P" width="70" align="center"><template #default="{ row }">{{ pct(row.precision) }}</template></el-table-column>
+            <el-table-column label="R" width="70" align="center"><template #default="{ row }">{{ pct(row.recall) }}</template></el-table-column>
+            <el-table-column label="F1" width="70" align="center"><template #default="{ row }"><b>{{ pct(row.f1) }}</b></template></el-table-column>
+          </el-table>
+        </div>
+
+        <div class="run-note">{{ activeRun.metrics?.matchMethod || '按规则 + 点位 + 污染物 + 日期分组计数匹配；载入只替换页面上方指标，不会重跑回测。' }}</div>
+      </div>
+      <template #footer>
+        <router-link to="/test-data"><el-button @click="runVisible = false">查看测试数据</el-button></router-link>
+        <el-button type="primary" @click="applyRun">载入到上方指标</el-button>
+        <el-button @click="runVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
 
     <div class="card card-pad tip-card" style="margin-top:18px">
       <div class="card-head"><h3 class="card-title"><span class="dot"></span> 指标解释与局限</h3></div>
@@ -119,6 +169,9 @@ const running = ref(false)
 const summary = ref({})
 const runs = ref([])
 const range = ref(defaultRange())
+const runVisible = ref(false)
+const runLoading = ref(false)
+const activeRun = ref(null)
 
 const overall = computed(() => summary.value.overall || {})
 const byRule = computed(() => summary.value.byRule || [])
@@ -187,7 +240,26 @@ async function runBacktest() {
   }
 }
 
-async function viewRun(row) {
+async function openRun(row) {
+  runVisible.value = true
+  runLoading.value = true
+  activeRun.value = row
+  try {
+    const { data } = await api.get(`/backtests/${row.id}`)
+    if (data) activeRun.value = data
+  } finally {
+    runLoading.value = false
+  }
+}
+
+function applyRun() {
+  if (!activeRun.value) return
+  summary.value = activeRun.value.metrics || {}
+  runVisible.value = false
+  ElMessage.success(`已载入回测 ${activeRun.value.runNo}`)
+}
+
+async function applyRunRow(row) {
   const { data } = await api.get(`/backtests/${row.id}`)
   summary.value = data.metrics || {}
   ElMessage.success(`已载入回测 ${data.runNo}`)
@@ -216,4 +288,18 @@ onMounted(loadAll)
 @media (max-width: 1280px) { .tip-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .tip-grid { grid-template-columns: 1fr; } }
 :deep(.el-table__row) { cursor: pointer; }
+.run-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.run-no { color: var(--ink); font-size: 15px; font-weight: 700; font-family: "Cascadia Code", Consolas, monospace; word-break: break-all; }
+.run-detail-head p { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
+.run-detail-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.run-detail-stats > div { padding: 9px 10px; border: 1px solid #edf3f6; border-radius: 9px; background: #f9fcfe; }
+.run-detail-stats span { display: block; color: var(--muted-2); font-size: 8px; }
+.run-detail-stats b { display: block; margin-top: 4px; color: var(--ink); font-size: 12px; }
+.run-detail-stats b.green { color: #16a34a; }
+.run-detail-stats b.red { color: #dc2626; }
+.run-detail-stats b.amber { color: #d97706; }
+.detail-section { margin-top: 18px; }
+.detail-section h3 { margin: 0 0 8px; color: var(--ink); font-size: 12px; }
+.run-note { margin-top: 12px; padding: 9px 11px; border-radius: 9px; background: #f3fbf9; color: #4c7b74; font-size: 9px; line-height: 1.7; }
+@media (max-width: 720px) { .run-detail-stats { grid-template-columns: repeat(3, 1fr); } }
 </style>

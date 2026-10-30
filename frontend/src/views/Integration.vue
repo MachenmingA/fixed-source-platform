@@ -35,7 +35,7 @@
 
     <div class="card card-pad" style="margin-top:18px">
       <div class="card-head"><h3 class="card-title"><span class="dot"></span> 下发消息（outbox）</h3><span class="soft-pill">{{ outbox.length }} 条</span></div>
-      <el-table :data="outbox" style="width:100%">
+      <el-table :data="outbox" style="width:100%" @row-click="openMessage">
         <el-table-column label="消息" min-width="190">
           <template #default="{ row }"><span class="mono">{{ row.messageNo }}</span><div class="sub">{{ row.createdAt }}</div></template>
         </el-table-column>
@@ -51,12 +51,60 @@
           <template #header>重试<HelpTip text="该消息累计重发次数；多次失败仍不成功需检查移动端地址与网络。" /></template>
         </el-table-column>
         <el-table-column label="更新时间" width="160" prop="updatedAt" />
-        <el-table-column label="操作" width="90" align="right">
-          <template #default="{ row }"><el-button v-if="can('integration:manage')" size="small" :disabled="row.status === 'SENT' && row.retryCount > 0" @click="retry(row)">重发</el-button></template>
+        <el-table-column label="操作" width="132" align="right">
+          <template #default="{ row }">
+            <el-button size="small" link type="primary" @click.stop="openMessage(row)">详情</el-button>
+            <el-button v-if="can('integration:manage')" size="small" :disabled="row.status === 'SENT' && row.retryCount > 0" @click.stop="retry(row)">重发</el-button>
+          </template>
         </el-table-column>
       </el-table>
-      <div v-if="!outbox.length" class="empty-block"><el-icon><Connection /></el-icon><span>暂无下发消息</span></div>
+      <div v-if="!outbox.length" class="empty-block">
+        <el-icon><Connection /></el-icon>
+        <span>暂无下发消息，去任务中心下发任务后这里会出现 outbox 记录</span>
+        <router-link class="empty-link" to="/tasks">去任务中心 <el-icon><ArrowRight /></el-icon></router-link>
+      </div>
     </div>
+
+    <el-dialog v-model="messageVisible" title="下发消息详情" width="700px" top="6vh" append-to-body destroy-on-close>
+      <div v-if="activeMessage" class="message-detail">
+        <div class="message-head">
+          <div>
+            <div class="message-no">{{ activeMessage.messageNo }}</div>
+            <p>{{ activeMessage.title || '未关联任务标题' }} · {{ activeMessage.enterpriseName || '—' }}</p>
+          </div>
+          <el-tag :type="activeMessage.status === 'SENT' ? 'success' : activeMessage.status === 'FAILED' ? 'danger' : 'warning'" effect="plain">
+            {{ activeMessage.status }}
+          </el-tag>
+        </div>
+
+        <div class="message-grid">
+          <div><span>任务号</span><b class="mono">{{ activeMessage.taskNo }}</b></div>
+          <div><span>目标端</span><b>{{ activeMessage.target }}</b></div>
+          <div><span>重试次数</span><b>{{ activeMessage.retryCount || 0 }}</b></div>
+          <div><span>任务状态</span><b>{{ activeMessage.taskStatus || '—' }}</b></div>
+          <div><span>创建时间</span><b>{{ activeMessage.createdAt }}</b></div>
+          <div><span>更新时间</span><b>{{ activeMessage.updatedAt }}</b></div>
+        </div>
+
+        <div class="json-block">
+          <div class="json-title">请求报文 <small>request_json</small></div>
+          <pre>{{ prettyRequest }}</pre>
+        </div>
+        <div class="json-block">
+          <div class="json-title">回执报文 <small>response_json</small></div>
+          <pre>{{ prettyResponse }}</pre>
+        </div>
+
+        <div class="message-note">
+          原型中的推送与回执为本地模拟；重发会更新状态与重试次数，并写入审计日志。
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="goTask">查看关联任务</el-button>
+        <el-button v-if="can('integration:manage') && activeMessage?.status !== 'SENT'" type="primary" :loading="retrying" @click="retryActive">重新发送</el-button>
+        <el-button @click="messageVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
 
     <div class="grid-2 integration-insights">
       <section class="card card-pad">
@@ -114,18 +162,56 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Connection, InfoFilled, Refresh } from '@element-plus/icons-vue'
+import { ArrowRight, Connection, InfoFilled, Refresh } from '@element-plus/icons-vue'
 import api from '../api'
 import { can } from '../store'
 import HelpTip from '../components/HelpTip.vue'
 
+const router = useRouter()
 const loading = ref(false)
 const reconciling = ref(false)
+const retrying = ref(false)
 const summary = ref({})
 const outbox = ref([])
 const reconcileResult = ref(null)
+const messageVisible = ref(false)
+const activeMessage = ref(null)
+
+const prettyRequest = computed(() => prettyJson(activeMessage.value?.requestJson))
+const prettyResponse = computed(() => prettyJson(activeMessage.value?.responseJson))
+
+function prettyJson(value) {
+  if (value === null || value === undefined || value === '') return '暂无报文'
+  try {
+    return JSON.stringify(typeof value === 'string' ? JSON.parse(value) : value, null, 2)
+  } catch (error) {
+    return String(value)
+  }
+}
+
+function openMessage(row) {
+  activeMessage.value = row
+  messageVisible.value = true
+}
+
+function goTask() {
+  if (!activeMessage.value?.taskNo) return
+  router.push({ path: '/tasks', query: { taskNo: activeMessage.value.taskNo } })
+}
+
+async function retryActive() {
+  if (!activeMessage.value) return
+  retrying.value = true
+  try {
+    await retry(activeMessage.value)
+    messageVisible.value = false
+  } finally {
+    retrying.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -187,4 +273,18 @@ onMounted(load)
 }
 .integration-note .el-icon { color: #24a996; margin-top: 1px; }
 @media (max-width: 1100px) { .reconcile-grid { grid-template-columns: repeat(3, 1fr); } }
+:deep(.el-table__row) { cursor: pointer; }
+.message-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
+.message-no { color: var(--ink); font-size: 15px; font-weight: 700; font-family: "Cascadia Code", Consolas, monospace; word-break: break-all; }
+.message-head p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.message-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.message-grid > div { padding: 8px 10px; border-radius: 9px; background: #f9fcfe; border: 1px solid #edf3f6; }
+.message-grid span { display: block; color: var(--muted-2); font-size: 8px; }
+.message-grid b { display: block; margin-top: 4px; color: var(--ink-2); font-size: 10px; word-break: break-all; }
+.json-block { margin-top: 12px; }
+.json-title { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; color: var(--ink); font-size: 11px; font-weight: 600; }
+.json-title small { color: var(--muted-2); font-size: 8px; font-family: "Cascadia Code", Consolas, monospace; }
+.json-block pre { margin: 0; max-height: 160px; overflow: auto; padding: 10px 12px; border-radius: 9px; background: #0f2137; color: #c9e7e1; font-size: 10px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+.message-note { margin-top: 12px; padding: 9px 11px; border-radius: 9px; background: #f5fafb; color: #859ba7; font-size: 9px; line-height: 1.65; }
+.empty-link { display: inline-flex; align-items: center; gap: 3px; margin-top: 8px; color: var(--teal-dark); font-size: 10px; font-weight: 600; }
 </style>

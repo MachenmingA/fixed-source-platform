@@ -103,7 +103,8 @@ public class AiService {
         }
         Map<String, Object> c = rows.get(0);
         String ruleCode = String.valueOf(c.get("RULE_CODE"));
-        String ruleName = String.valueOf(c.get("RULE_NAME"));
+        Map<String, Object> rule = ruleMeta(ruleCode);
+        String ruleName = text(rule.get("name")).isBlank() ? String.valueOf(c.get("RULE_NAME")) : text(rule.get("name"));
         String pollutant = String.valueOf(c.get("POLLUTANT_CODE"));
         String pollutantName = String.valueOf(c.get("POLLUTANTNAME"));
         String enterpriseName = String.valueOf(c.get("ENTERPRISENAME"));
@@ -126,10 +127,18 @@ public class AiService {
         } catch (Exception ignored) {
         }
 
-        List<Reg> matches = regulations.stream()
+        int completeness = 80;
+        try {
+            Map<String, Object> cred = objectMapper.readValue(String.valueOf(c.get("CREDIBILITY_JSON")),
+                    new TypeReference<>() {});
+            if (cred.get("dataCompleteness") instanceof Number n) completeness = n.intValue();
+        } catch (Exception ignored) {
+        }
+
+        List<Reg> candidates = regulations.stream()
                 .filter(r -> r.ruleCodes().contains(ruleCode) && r.pollutants().contains(pollutant))
-                .limit(3)
                 .collect(Collectors.toList());
+        List<Reg> matches = selectCitations(candidates);
         boolean refusal = matches.isEmpty();
         List<Map<String, Object>> citations = new ArrayList<>();
         for (Reg r : matches) {
@@ -151,10 +160,17 @@ public class AiService {
         content.put("timeRange", start.format(FMT) + " 至 " + end.format(FMT));
         content.put("triggerValue", trigger);
         content.put("thresholdValue", threshold);
+        Map<String, Object> ruleAssessment = buildRuleAssessment(rule, ruleCode, ruleName, trigger, threshold,
+                evidenceValues, completeness, refusal);
+        content.put("ruleAssessment", ruleAssessment);
+        String gaps = String.join("；", evidenceGaps(ruleCode));
+        String legalBasis = text(rule.get("legalBasis"));
         if (refusal) {
-            content.put("explanation", "规则 " + ruleCode + " 在 " + start.format(FMT) + " 至 " + end.format(FMT)
+            content.put("explanation", "按研判规则 " + ruleCode + " " + ruleName + "（"
+                    + text(rule.get("thresholdExpr")) + "）判定，线索在 " + start.format(FMT) + " 至 " + end.format(FMT)
                     + " 命中，触发值 " + fmt(trigger) + "，阈值 " + fmt(threshold)
-                    + "。当前知识库未检索到与该污染物和规则直接对应的法规条款，不能据此生成确定性结论。");
+                    + "。当前知识库未检索到与该污染物和规则直接对应的法规条款，不能据此生成确定性结论；"
+                    + "仍需补充：" + gaps + "。");
             content.put("suggestions", List.of(
                     "补充该污染物对应的排放标准或技术规范条款",
                     "人工核查自动监测设备校准、运维和工况记录",
@@ -162,14 +178,15 @@ public class AiService {
             ));
             content.put("uncertainty", "证据不足：未检索到可引用条款，建议人工补充依据后再研判。");
         } else {
-            content.put("explanation", "规则 " + ruleCode + " 在 " + start.format(FMT) + " 至 " + end.format(FMT)
+            content.put("explanation", "按研判规则 " + ruleCode + " " + ruleName + "（"
+                    + text(rule.get("thresholdExpr")) + "）判定，线索在 " + start.format(FMT) + " 至 " + end.format(FMT)
                     + " 命中，触发值 " + fmt(trigger) + "，阈值 " + fmt(threshold)
-                    + "。结合已检索的法规条款，该异常需要核实监测数据有效性、治理设施运行情况和现场工况，"
-                    + "不能仅凭自动监测结果直接认定违法。");
+                    + "。规则依据：" + legalBasis + "。该结果说明规则条件成立，尚需补齐：" + gaps
+                    + "；不能仅凭自动监测数据直接认定违法。");
             content.put("suggestions", suggestions(ruleCode));
             content.put("uncertainty", matches.size() < 2
                     ? "当前仅检索到少量依据，建议人工补充同行业标准或地方标准后复核。"
-                    : "本结论基于模拟监测数据和公开法规片段，需由工作人员结合现场核查确认。");
+                    : "结论为规则命中，不等于违法认定；需结合排除条件、原始记录和现场核查确认。");
         }
         content.put("evidence", evidenceValues);
         content.put("citations", citations);
@@ -177,6 +194,7 @@ public class AiService {
 
         String jevState = buildJevState(c, enterpriseName, pointName, pollutant, pollutantName, ruleCode, ruleName,
                 trigger, threshold, start, end, evidenceValues, citations);
+        jevState = jevState + ruleState(rule);
         List<Map<String, Object>> historyCases = historicalCases(clueId, ruleCode, pollutant, start);
         if (!historyCases.isEmpty()) {
             jevState = jevState + "；历史案例参考：" + historyCases.stream()
@@ -334,6 +352,117 @@ public class AiService {
         return value == null ? "" : String.valueOf(value);
     }
 
+    private Map<String, Object> ruleMeta(String ruleCode) {
+        try {
+            return jdbc.queryForMap("""
+                    SELECT rule_code AS ruleCode, name, category, risk_type AS riskType, auto_judge AS autoJudge,
+                           threshold_expr AS thresholdExpr, legal_basis AS legalBasis, standard_ref AS standardRef,
+                           evidence_required AS evidenceRequired, exclusion_conditions AS exclusionConditions,
+                           disposition, severity_default AS severityDefault, confidence_base AS confidenceBase,
+                           data_deps AS dataDeps
+                    FROM rule_config WHERE rule_code=?
+                    """, ruleCode);
+        } catch (Exception e) {
+            return new LinkedHashMap<>();
+        }
+    }
+
+    private List<Reg> selectCitations(List<Reg> candidates) {
+        List<Reg> selected = new ArrayList<>();
+        for (Reg r : candidates) {
+            if (isStandard(r.law()) && selected.size() < 1) selected.add(r);
+        }
+        for (Reg r : candidates) {
+            if (!isStandard(r.law()) && !selected.contains(r) && selected.size() < 3) selected.add(r);
+        }
+        for (Reg r : candidates) {
+            if (!selected.contains(r) && selected.size() < 3) selected.add(r);
+        }
+        return selected;
+    }
+
+    private boolean isStandard(String law) {
+        String value = law == null ? "" : law.trim();
+        return value.startsWith("HJ") || value.startsWith("GB") || value.startsWith("DB") || value.contains("标准");
+    }
+
+    private Map<String, Object> buildRuleAssessment(Map<String, Object> rule, String ruleCode, String ruleName,
+                                                    double trigger, double threshold, List<String> evidenceValues,
+                                                    int completeness, boolean refusal) {
+        Map<String, Object> ra = new LinkedHashMap<>();
+        ra.put("ruleCode", ruleCode);
+        ra.put("ruleName", ruleName);
+        ra.put("riskType", text(rule.get("riskType")));
+        ra.put("autoJudge", Boolean.TRUE.equals(rule.get("autoJudge")));
+        ra.put("triggerCondition", text(rule.get("thresholdExpr")));
+        ra.put("triggerMatched", true);
+        ra.put("legalBasis", text(rule.get("legalBasis")));
+        ra.put("standardRef", text(rule.get("standardRef")));
+        ra.put("evidenceRequired", split(rule.get("evidenceRequired")));
+        ra.put("evidencePresent", evidencePresent(ruleCode, trigger, threshold, evidenceValues, completeness));
+        ra.put("evidenceGaps", evidenceGaps(ruleCode));
+        ra.put("exclusionConditions", split(rule.get("exclusionConditions")));
+        ra.put("exclusionCheck", "线索层面未发现已标记无效的排除情形；仍需调取原始标记、运维和工况记录核实。");
+        ra.put("conclusion", refusal ? "EVIDENCE_INSUFFICIENT" : "RULE_HIT_PENDING_VERIFICATION");
+        ra.put("conclusionLabel", refusal ? "证据不足，暂不定性" : "规则命中，待现场核查");
+        ra.put("suggestedDisposition", text(rule.get("disposition")));
+        ra.put("severityDefault", text(rule.get("severityDefault")));
+        ra.put("confidenceBase", rule.get("confidenceBase"));
+        ra.put("dataDeps", text(rule.get("dataDeps")));
+        return ra;
+    }
+
+    private List<String> evidencePresent(String ruleCode, double trigger, double threshold,
+                                         List<String> evidenceValues, int completeness) {
+        List<String> items = new ArrayList<>();
+        items.add("触发值 " + fmt(trigger) + "，阈值 " + fmt(threshold));
+        if (!evidenceValues.isEmpty()) items.add("证据快照 " + evidenceValues.size() + " 条");
+        items.add("数据完整度 " + completeness + "%");
+        switch (ruleCode) {
+            case "R001" -> items.add("连续超标时段");
+            case "R002" -> items.add("缺失小时清单");
+            case "R003" -> items.add("恒值区间与持续时长");
+            case "R004" -> items.add("突变前后值与变化率");
+            case "R005" -> items.add("状态与实测值矛盾");
+            case "R007" -> items.add("超标前后值与降幅");
+            case "R008" -> items.add("零值/负值与同步流量");
+            case "R009" -> items.add("连续卡边时段与波动率");
+            default -> { }
+        }
+        return items;
+    }
+
+    private List<String> evidenceGaps(String ruleCode) {
+        return switch (ruleCode) {
+            case "R001" -> List.of("治理设施运行记录", "现场执法监测或手工比对结果", "企业端标记原始记录");
+            case "R002" -> List.of("数采仪和传输链路日志", "停运或检修报备", "补遗凭证");
+            case "R003" -> List.of("校准和比对记录", "传感器参数日志", "生产工况台账");
+            case "R004" -> List.of("分钟数据或原始报文", "治理设施启停记录", "校准维修记录");
+            case "R005" -> List.of("企业端标记记录", "生产台账", "视频监控");
+            case "R007" -> List.of("DCS和阀门动作记录", "治理设施运行记录", "视频监控");
+            case "R008" -> List.of("检出限和零点校准记录", "现场比对结果", "采样系统检查记录");
+            case "R009" -> List.of("治理设施参数和加药记录", "历史分布", "质控比对结果");
+            default -> List.of("现场核查记录", "原始监测记录", "运维台账");
+        };
+    }
+
+    private List<String> split(Object value) {
+        String text = text(value);
+        if (text.isBlank()) return List.of();
+        return java.util.Arrays.stream(text.split("；"))
+                .map(String::trim)
+                .filter(item -> !item.isBlank())
+                .toList();
+    }
+
+    private String ruleState(Map<String, Object> rule) {
+        return "；研判规则：" + text(rule.get("thresholdExpr"))
+                + "；法规依据：" + text(rule.get("legalBasis"))
+                + "；证据要求：" + text(rule.get("evidenceRequired"))
+                + "；排除条件：" + text(rule.get("exclusionConditions"))
+                + "；建议处置：" + text(rule.get("disposition"));
+    }
+
     private List<String> suggestions(String ruleCode) {
         return switch (ruleCode) {
             case "R001" -> List.of(
@@ -356,6 +485,18 @@ public class AiService {
                     "核实生产设施、治理设施和监测设备的实际运行状态",
                     "检查停运、故障、校准标记是否与台账一致",
                     "对矛盾时段开展现场核查并留存影像证据");
+            case "R007" -> List.of(
+                    "调取超标前后 DCS、阀门动作和治理设施运行记录",
+                    "核查是否存在旁路、稀释、临时停产或人为干预",
+                    "比对视频、用电和运维记录，固定电子证据");
+            case "R008" -> List.of(
+                    "核查仪表零点、量程、采样系统和校准记录",
+                    "确认同步流量和生产状态，排除停运或低浓度情形",
+                    "必要时开展现场比对并保存原始记录");
+            case "R009" -> List.of(
+                    "核查治理设施调控逻辑、加药和喷淋记录",
+                    "调取参数修改日志，排除人为卡边控制",
+                    "结合历史分布和质控比对，不能仅凭卡边认定违法");
             default -> List.of("核查监测数据有效性", "核实现场工况和治理设施运行情况");
         };
     }

@@ -69,7 +69,11 @@ public class ResponseKeyAdvice implements ResponseBodyAdvice<Object> {
                 {"ENTERPRISECOUNT", "enterpriseCount"}, {"EVENTCOUNT", "eventCount"}, {"CLOSEDEVENTS", "closedEvents"},
                 {"TASKCOUNT", "taskCount"}, {"CLOSEDTASKS", "closedTasks"}, {"HIGHRISK", "highRisk"},
                 {"RUNNO", "runNo"}, {"LABELCOUNT", "labelCount"},
-                {"STARTDATE", "startDate"}, {"ENDDATE", "endDate"}
+                {"STARTDATE", "startDate"}, {"ENDDATE", "endDate"},
+                {"RISKTYPE", "riskType"}, {"AUTOJUDGE", "autoJudge"}, {"LEGALBASIS", "legalBasis"},
+                {"EVIDENCEREQUIRED", "evidenceRequired"}, {"EXCLUSIONCONDITIONS", "exclusionConditions"},
+                {"SEVERITYDEFAULT", "severityDefault"}, {"CONFIDENCEBASE", "confidenceBase"},
+                {"DATADEPS", "dataDeps"}, {"SORTNO", "sortNo"}
         };
         for (String[] pair : pairs) COMPOUND.put(pair[0], pair[1]);
     }

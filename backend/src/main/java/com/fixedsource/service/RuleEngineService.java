@@ -31,7 +31,7 @@ public class RuleEngineService {
         this.objectMapper = objectMapper;
     }
 
-    private record Rec(LocalDateTime time, double value, String status) {}
+    private record Rec(LocalDateTime time, double value, String status, double flow) {}
     private record ClueDraft(String ruleCode, String ruleName, String severity, LocalDateTime start, LocalDateTime end,
                              double trigger, double threshold, List<String> evidence, String summary) {}
 
@@ -40,7 +40,7 @@ public class RuleEngineService {
                 "SELECT rule_code FROM rule_config WHERE enabled=TRUE", String.class));
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT point_id AS pointId, pollutant_code AS pollutantCode, monitor_time AS monitorTime,
-                       measured_value AS measuredValue, data_status AS dataStatus
+                       measured_value AS measuredValue, data_status AS dataStatus, flow_value AS flowValue
                 FROM monitoring_record WHERE monitor_time >= ? AND monitor_time < ?
                 ORDER BY point_id, pollutant_code, monitor_time
                 """, Timestamp.valueOf(date.atStartOfDay()), Timestamp.valueOf(date.plusDays(1).atStartOfDay()));
@@ -50,7 +50,8 @@ public class RuleEngineService {
             Timestamp ts = (Timestamp) row.get("monitorTime");
             grouped.computeIfAbsent(key, k -> new ArrayList<>())
                     .add(new Rec(ts.toLocalDateTime(), ((Number) row.get("measuredValue")).doubleValue(),
-                            String.valueOf(row.get("dataStatus"))));
+                            String.valueOf(row.get("dataStatus")),
+                            row.get("flowValue") == null ? 0 : ((Number) row.get("flowValue")).doubleValue()));
         }
         int before = countClues();
         for (MockSourceService.PointDef point : MockSourceService.POINTS) {
@@ -165,13 +166,31 @@ public class RuleEngineService {
                 }
                 ci = cj + 1;
             }
+            boolean[] edgeIndex = new boolean[recs.size()];
+            int ei = 0;
+            while (ei < recs.size()) {
+                if (isEdge(recs.get(ei), limit)) {
+                    int ej = ei;
+                    while (ej + 1 < recs.size() && isEdge(recs.get(ej + 1), limit)
+                            && Duration.between(recs.get(ej).time(), recs.get(ej + 1).time()).toMinutes() <= 60) {
+                        ej++;
+                    }
+                    if (ej - ei + 1 >= 3) {
+                        for (int k = ei; k <= ej; k++) edgeIndex[k] = true;
+                    }
+                    ei = ej + 1;
+                } else {
+                    ei++;
+                }
+            }
             Set<String> badStatus = Set.of("FAULT", "STOP", "CALIBRATION", "MAINTENANCE");
             for (int i = 1; i < recs.size(); i++) {
                 Rec previous = recs.get(i - 1);
                 Rec current = recs.get(i);
                 if (Duration.between(previous.time(), current.time()).toMinutes() > 60) continue;
-                if (previous.value() <= 0) continue;
+                if (previous.value() <= 0 || current.value() <= 0) continue;
                 boolean related = constantIndex[i - 1] || constantIndex[i]
+                        || edgeIndex[i - 1] || edgeIndex[i]
                         || previous.value() > limit || current.value() > limit
                         || (badStatus.contains(previous.status()) && previous.value() > 0)
                         || (badStatus.contains(current.status()) && current.value() > 0);
@@ -217,6 +236,93 @@ public class RuleEngineService {
                 }
             }
         }
+
+        if (enabled.contains("R007")) {
+            Set<String> badStatus = Set.of("FAULT", "STOP", "CALIBRATION", "MAINTENANCE");
+            for (int i = 1; i < recs.size(); i++) {
+                Rec previous = recs.get(i - 1);
+                Rec current = recs.get(i);
+                if (Duration.between(previous.time(), current.time()).toMinutes() > 60) continue;
+                if (badStatus.contains(previous.status()) || badStatus.contains(current.status())) continue;
+                if (previous.value() <= limit) continue;
+                if (current.value() > limit * 0.7) continue;
+                double drop = (previous.value() - current.value()) / previous.value() * 100;
+                if (drop < 50) continue;
+                List<String> evidence = new ArrayList<>();
+                evidence.add(previous.time().format(HM) + " 实测 " + fmt(previous.value()) + "，超限值 " + fmt(limit));
+                evidence.add(current.time().format(HM) + " 降至 " + fmt(current.value()) + "，降幅 " + fmt(drop) + "%");
+                saveClue(point, pollutantCode, date, completeness,
+                        new ClueDraft("R007", "超标后骤降", "MEDIUM", current.time(), current.time(),
+                                drop, 50, evidence, pollutant.name() + " 超标后骤降 " + fmt(drop) + "%"), batchNo);
+            }
+        }
+
+        if (enabled.contains("R008")) {
+            int i = 0;
+            while (i < recs.size()) {
+                Rec r = recs.get(i);
+                if (r.value() <= 0 && "NORMAL".equals(r.status()) && r.flow() > 0) {
+                    int j = i;
+                    List<String> evidence = new ArrayList<>();
+                    while (j < recs.size() && recs.get(j).value() <= 0 && "NORMAL".equals(recs.get(j).status())
+                            && recs.get(j).flow() > 0
+                            && (j == i || Duration.between(recs.get(j - 1).time(), recs.get(j).time()).toMinutes() <= 60)) {
+                        if (evidence.size() < 8) {
+                            evidence.add(recs.get(j).time().format(HM) + " 实测 " + fmt(recs.get(j).value())
+                                    + "，流量 " + fmt(recs.get(j).flow()));
+                        }
+                        j++;
+                    }
+                    saveClue(point, pollutantCode, date, completeness,
+                            new ClueDraft("R008", "零值负值异常", "MEDIUM", r.time(), recs.get(j - 1).time(), 0, 0,
+                                    evidence, pollutant.name() + " 生产状态下出现零值或负值"), batchNo);
+                    i = j;
+                } else {
+                    i++;
+                }
+            }
+        }
+
+        if (enabled.contains("R009")) {
+            int i = 0;
+            while (i < recs.size()) {
+                Rec r = recs.get(i);
+                if (isEdge(r, limit)) {
+                    int j = i;
+                    double min = r.value();
+                    double max = r.value();
+                    double sum = r.value();
+                    while (j + 1 < recs.size() && isEdge(recs.get(j + 1), limit)
+                            && Duration.between(recs.get(j).time(), recs.get(j + 1).time()).toMinutes() <= 60) {
+                        j++;
+                        min = Math.min(min, recs.get(j).value());
+                        max = Math.max(max, recs.get(j).value());
+                        sum += recs.get(j).value();
+                    }
+                    int count = j - i + 1;
+                    if (count >= 3) {
+                        double mean = sum / count;
+                        double fluctuation = mean == 0 ? 0 : (max - min) / mean * 100;
+                        if (fluctuation <= 5) {
+                            List<String> evidence = new ArrayList<>();
+                            evidence.add(recs.get(i).time().format(HM) + " 至 " + recs.get(j).time().format(HM)
+                                    + " 连续 " + count + " 小时处于限值 90%—100%");
+                            evidence.add("均值 " + fmt(mean) + "，波动 " + fmt(fluctuation) + "%，限值 " + fmt(limit));
+                            saveClue(point, pollutantCode, date, completeness,
+                                    new ClueDraft("R009", "卡边排放", "LOW", recs.get(i).time(), recs.get(j).time(),
+                                            mean, limit, evidence, pollutant.name() + " 连续卡边排放"), batchNo);
+                        }
+                    }
+                    i = j + 1;
+                } else {
+                    i++;
+                }
+            }
+        }
+    }
+
+    private boolean isEdge(Rec r, double limit) {
+        return "NORMAL".equals(r.status()) && r.value() >= limit * 0.9 && r.value() <= limit;
     }
 
     private void saveClue(MockSourceService.PointDef point, String pollutantCode, LocalDate date, int completeness,
@@ -227,8 +333,11 @@ public class RuleEngineService {
         int certainty = switch (draft.ruleCode()) {
             case "R001" -> 95;
             case "R005" -> 92;
+            case "R008" -> 85;
             case "R002" -> 82;
             case "R003" -> 78;
+            case "R007" -> 70;
+            case "R009" -> 60;
             default -> 72;
         };
         int credibility = Math.max(20, Math.min(98,

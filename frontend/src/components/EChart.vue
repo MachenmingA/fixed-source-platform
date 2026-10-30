@@ -11,6 +11,8 @@ const props = defineProps({
   height: { type: String, default: '280px' }
 })
 
+const emit = defineEmits(['click'])
+
 const el = ref(null)
 let chart = null
 let resizeObserver = null
@@ -21,7 +23,10 @@ function readToken(style, name, fallback) {
 
 function render() {
   if (!el.value) return
-  if (!chart) chart = echarts.init(el.value)
+  if (!chart) {
+    chart = echarts.init(el.value)
+    chart.on('click', (params) => emit('click', params))
+  }
   const style = getComputedStyle(el.value)
   const textColor = readToken(style, '--screen-text', readToken(style, '--ink', '#18323b'))
   const mutedColor = readToken(style, '--screen-muted', readToken(style, '--muted', '#52666e'))

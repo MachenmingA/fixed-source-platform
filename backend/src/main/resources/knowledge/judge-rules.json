@@ -1,0 +1,468 @@
+[
+  {
+    "code": "R001",
+    "name": "浓度超限",
+    "category": "排放合规",
+    "riskType": "超标排放",
+    "granularity": "1 小时",
+    "windowHours": 1,
+    "thresholdExpr": "value > limit",
+    "enabled": true,
+    "autoJudge": true,
+    "version": "v2.0",
+    "description": "小时均值超过该点位适用的排放限值（国标、地标、排污许可证从严执行）。",
+    "legalBasis": "《生态环境法典》第一千一百零七条（超标排放处罚）；第一千一百零八条（逃避监管排放，含篡改、伪造监测数据）",
+    "standardRef": "GB 16297-1996 表2；GB 8978-1996 表4；行业标准、地方标准及排污许可证从严执行",
+    "evidenceRequired": [
+      "小时均值、适用限值与标准来源",
+      "连续超标时段及超标倍数",
+      "数据有效性标记和原始记录",
+      "生产负荷、治理设施运行记录",
+      "必要时执法监测或手工比对结果"
+    ],
+    "exclusionConditions": [
+      "该时段已如实标记故障、校准、停运并按规范判定无效",
+      "启停炉等标准明确豁免时段",
+      "执法监测或手工比对未超标且可依法替代"
+    ],
+    "disposition": "复核数据有效性与工况后开展现场执法监测；超标事实成立的按《生态环境法典》第一千一百零七条立案。",
+    "severityDefault": "HIGH",
+    "confidenceBase": 95,
+    "dataDeps": "小时监测数据、排放限值、状态标记",
+    "sortNo": 10
+  },
+  {
+    "code": "R002",
+    "name": "数据缺失",
+    "category": "数据质量",
+    "riskType": "数据完整性",
+    "granularity": "日",
+    "windowHours": 24,
+    "thresholdExpr": "missing_hours >= 3",
+    "enabled": true,
+    "autoJudge": true,
+    "version": "v2.0",
+    "description": "单日应到 24 条小时数据，缺失达到 3 小时及以上，且未标记或未按规定补遗。",
+    "legalBasis": "《生态环境法典》第一百八十三条、第一百八十四条；《生态环境监测条例》第二十三条、第二十六条",
+    "standardRef": "HJ 75-2017 数据审核与缺失数据处理；HJ 356-2019 第6.2.4条；HJ 212-2017 数据传输",
+    "evidenceRequired": [
+      "应到数、实到数和缺失小时清单",
+      "数采仪和传输链路日志",
+      "设备故障、停运、校准标记记录",
+      "补遗凭证和运维记录"
+    ],
+    "exclusionConditions": [
+      "计划停运或检修且已按规定报备",
+      "设备故障已如实标记并在规定时限报告、补遗",
+      "不可抗力导致且有完整记录"
+    ],
+    "disposition": "核查传输链路和设备状态，督促补传补遗；重点管理单位纳入运维考核。",
+    "severityDefault": "LOW",
+    "confidenceBase": 82,
+    "dataDeps": "小时监测数据、状态标记、传输日志",
+    "sortNo": 20
+  },
+  {
+    "code": "R003",
+    "name": "连续恒值",
+    "category": "数据质量",
+    "riskType": "数据失真",
+    "granularity": "小时",
+    "windowHours": 24,
+    "thresholdExpr": "constant_hours >= 6 and value > 0",
+    "enabled": true,
+    "autoJudge": true,
+    "version": "v2.0",
+    "description": "连续 6 小时及以上数值完全相同且非零，超出正常工艺波动范围。",
+    "legalBasis": "《生态环境法典》第八十条；《生态环境监测条例》第二十五条第（五）项；环发〔2015〕175号第四条（八）（九）（十三）",
+    "standardRef": "HJ 356-2019 第6.1.3条（连续不变需质控识别）；HJ 75-2017 数据审核",
+    "evidenceRequired": [
+      "恒值区间、恒值和持续时长",
+      "同点位历史分布与工况",
+      "传感器、量程、斜率参数记录",
+      "校准、比对和运维记录"
+    ],
+    "exclusionConditions": [
+      "稳定工况下质控样和实际样品比对均合格",
+      "标准气校准或量程核查期间且已标记无效",
+      "浓度低于仪器检出限形成的恒值"
+    ],
+    "disposition": "核查传感器、参数设置和模拟信号，开展现场比对；涉嫌篡改的按《生态环境监测条例》和《生态环境法典》处理。",
+    "severityDefault": "MEDIUM",
+    "confidenceBase": 78,
+    "dataDeps": "小时监测数据、状态标记、校准运维记录",
+    "sortNo": 30
+  },
+  {
+    "code": "R004",
+    "name": "异常突变",
+    "category": "数据质量",
+    "riskType": "数据失真",
+    "granularity": "小时",
+    "windowHours": 24,
+    "thresholdExpr": "abs(change_rate) >= 100%",
+    "enabled": true,
+    "autoJudge": true,
+    "version": "v2.0",
+    "description": "相邻小时变化率达到 100% 及以上的孤立跳变，排除超标、恒值、卡边和状态异常时段。",
+    "legalBasis": "《生态环境法典》第八十条；《生态环境监测条例》第二十五条第（五）项；环发〔2015〕175号第四条（八）",
+    "standardRef": "HJ 356-2019 第6.1.3条（急剧升高或下降需质控识别）；HJ 75-2017 数据审核",
+    "evidenceRequired": [
+      "突变前后数值和变化率",
+      "生产工况和治理设施启停记录",
+      "校准、维修和设备状态记录",
+      "原始报文或分钟数据"
+    ],
+    "exclusionConditions": [
+      "生产启停、治理设施切换或间歇式工艺导致",
+      "校准、校验或维修期间且已标记无效",
+      "已按规范标记为无效或异常"
+    ],
+    "disposition": "调取原始报文、工况和运维记录，判断设备故障、工艺波动或人为干扰。",
+    "severityDefault": "MEDIUM",
+    "confidenceBase": 72,
+    "dataDeps": "小时监测数据、状态标记、工况和运维记录",
+    "sortNo": 40
+  },
+  {
+    "code": "R005",
+    "name": "状态不一致",
+    "category": "状态一致性",
+    "riskType": "虚假标记",
+    "granularity": "小时",
+    "windowHours": 1,
+    "thresholdExpr": "status in (FAULT,STOP,CALIBRATION,MAINTENANCE) and value > 0",
+    "enabled": true,
+    "autoJudge": true,
+    "version": "v2.0",
+    "description": "停运、故障、校准、维护状态与实测值矛盾，或正常状态下流量、生产工况为零。",
+    "legalBasis": "《生态环境法典》第一百八十四条、第一千零八十八条；《生态环境监测条例》第二十三条第（五）项；环发〔2015〕175号第四条（十）",
+    "standardRef": "生态环境部公告2022年第21号《污染物排放自动监测设备标记规则》；HJ 76-2017 运行与质量控制；HJ 356-2019 第6.2.4条",
+    "evidenceRequired": [
+      "状态序列与同时段实测值、流量",
+      "企业端标记记录和标记时间",
+      "校准、维修、停运的运维台账",
+      "生产记录、视频监控和现场核查记录"
+    ],
+    "exclusionConditions": [
+      "标记延迟不超过 1 小时且已更正",
+      "校准期间残留值已按规范标记无效",
+      "停运后管道残留或反吹造成短时非零且有记录"
+    ],
+    "disposition": "核实标记与实际状态是否一致；虚假标记按监测数据弄虚作假处理，涉嫌逃避监管的按《生态环境法典》第一千一百零八条移送。",
+    "severityDefault": "HIGH",
+    "confidenceBase": 92,
+    "dataDeps": "小时监测数据、状态标记、运维和校准记录",
+    "sortNo": 50
+  },
+  {
+    "code": "R006",
+    "name": "多参数联动",
+    "category": "关联规则",
+    "riskType": "逃避监管嫌疑",
+    "granularity": "24 小时",
+    "windowHours": 24,
+    "thresholdExpr": "joint_change",
+    "enabled": false,
+    "autoJudge": false,
+    "version": "v2.0",
+    "description": "浓度、流量、氧量、用电和工况等参数在相邻窗口反向变化或相关性异常。",
+    "legalBasis": "《生态环境法典》第一百六十四条、第一千一百零八条；《生态环境监测条例》第二十五条第（五）项；环发〔2015〕175号第四条（四）（八）",
+    "standardRef": "HJ 75-2017；HJ 212-2017；排污单位用电（用能）监控和工况标记相关技术规范",
+    "evidenceRequired": [
+      "浓度、流量、氧量等多参数时序",
+      "生产设施和治理设施工况标记",
+      "用电（用能）曲线",
+      "治理设施运行和加药记录"
+    ],
+    "exclusionConditions": [
+      "生产负荷正常调整",
+      "治理设施正常启停或切换",
+      "计划检修且已报备"
+    ],
+    "disposition": "接入 DCS、用电和工况标记后启用；当前仅作为人工核查方向。",
+    "severityDefault": "MEDIUM",
+    "confidenceBase": 65,
+    "dataDeps": "需接入氧量、用电（用能）、工况标记；当前仅有浓度和流量",
+    "sortNo": 60
+  },
+  {
+    "code": "R007",
+    "name": "超标后骤降",
+    "category": "弄虚作假嫌疑",
+    "riskType": "干扰治理或数据修饰",
+    "granularity": "小时",
+    "windowHours": 2,
+    "thresholdExpr": "prev > limit and value <= 0.7*limit and drop >= 50%",
+    "enabled": true,
+    "autoJudge": true,
+    "version": "v2.0",
+    "description": "前 1 小时超标，后 1 小时骤降至限值 70% 以下且降幅达到 50%，与正常工艺波动不符。",
+    "legalBasis": "《生态环境法典》第一百六十四条、第一千一百零八条；《生态环境监测条例》第二十五条第（五）项；环发〔2015〕175号第四条（四）（八）（十三）",
+    "standardRef": "HJ 75-2017 数据审核与异常数据处理",
+    "evidenceRequired": [
+      "超标小时和骤降小时数值、降幅",
+      "生产负荷和治理设施运行记录",
+      "DCS、用电和阀门动作记录",
+      "运维记录、标记记录和视频"
+    ],
+    "exclusionConditions": [
+      "生产负荷骤降、停产或间歇式生产",
+      "治理设施正常启停或切换",
+      "事故应急并已报告",
+      "相关时段已标记无效且有完整记录"
+    ],
+    "disposition": "调取 DCS、治理设施运行记录和视频，核查是否存在旁路、稀释或人为干预。",
+    "severityDefault": "MEDIUM",
+    "confidenceBase": 70,
+    "dataDeps": "小时监测数据、流量、状态标记；DCS 和视频待接入",
+    "sortNo": 70
+  },
+  {
+    "code": "R008",
+    "name": "零值负值异常",
+    "category": "数据质量",
+    "riskType": "数据失真",
+    "granularity": "小时",
+    "windowHours": 1,
+    "thresholdExpr": "value <= 0 and flow > 0 and status = NORMAL",
+    "enabled": true,
+    "autoJudge": true,
+    "version": "v2.0",
+    "description": "生产和流量正常时浓度为零值或负值，且未按规范标记无效。",
+    "legalBasis": "《生态环境法典》第八十条；《生态环境监测条例》第二十五条第（五）项；环发〔2015〕175号第四条（八）（十三）",
+    "standardRef": "HJ 356-2019 第6.1.2条、第6.2.1条；HJ 75-2017 数据审核",
+    "evidenceRequired": [
+      "零值或负值时段和数值",
+      "同步流量和生产状态",
+      "仪器检出限、零点和量程记录",
+      "校准、比对和运维记录"
+    ],
+    "exclusionConditions": [
+      "实际排放低于检出限且质控合格，按规范修正后有效",
+      "停运或流量为零",
+      "校准零点期间且已标记无效"
+    ],
+    "disposition": "核查仪表零点、量程和采样系统，必要时开展现场比对。",
+    "severityDefault": "MEDIUM",
+    "confidenceBase": 85,
+    "dataDeps": "小时监测数据、流量、状态标记",
+    "sortNo": 80
+  },
+  {
+    "code": "R009",
+    "name": "卡边排放",
+    "category": "弄虚作假嫌疑",
+    "riskType": "数据修饰或选择性控制",
+    "granularity": "小时",
+    "windowHours": 6,
+    "thresholdExpr": "3h <= duration and 0.9*limit <= value <= limit and fluctuation <= 5%",
+    "enabled": true,
+    "autoJudge": true,
+    "version": "v2.0",
+    "description": "连续 3 小时及以上浓度贴近限值（90%—100%）且波动不超过 5%，呈现人为卡边特征。",
+    "legalBasis": "《生态环境法典》第八十条；《生态环境监测条例》第二十五条第（五）项；环发〔2015〕175号第四条（十二）（十三）",
+    "standardRef": "HJ 75-2017 数据审核；行业通行非现场筛查口径（卡边阈值需按行业和工艺校准）",
+    "evidenceRequired": [
+      "连续时段数值、均值和波动率",
+      "同点位历史分布",
+      "治理设施加药、喷淋、参数记录",
+      "质控比对和运维记录"
+    ],
+    "exclusionConditions": [
+      "工艺闭环控制本身稳定且历史长期如此",
+      "许可排放浓度设计余量小并有设计资料",
+      "质控比对合格且有完整运行记录"
+    ],
+    "disposition": "核查治理设施调控逻辑和参数修改记录；仅凭卡边不得认定违法，需结合现场证据。",
+    "severityDefault": "LOW",
+    "confidenceBase": 60,
+    "dataDeps": "小时监测数据、状态标记；治理设施参数待接入",
+    "sortNo": 90
+  },
+  {
+    "code": "R010",
+    "name": "周期性缺数",
+    "category": "弄虚作假嫌疑",
+    "riskType": "选择性记录",
+    "granularity": "日",
+    "windowHours": 168,
+    "thresholdExpr": "same_hour_missing_days >= 3 in 7 days",
+    "enabled": false,
+    "autoJudge": false,
+    "version": "v2.0",
+    "description": "近 7 日同一小时段重复缺失 3 天及以上，呈现选择性记录或定时中断特征。",
+    "legalBasis": "《生态环境法典》第一百八十三条、第一百八十四条；《生态环境监测条例》第二十三条、第二十五条第（二）（五）项；环发〔2015〕175号第四条（十）（十一）",
+    "standardRef": "HJ 75-2017 数据审核；HJ 212-2017 数据传输",
+    "evidenceRequired": [
+      "日期和小时缺失矩阵",
+      "数采仪、传输链路日志",
+      "运维、校准和检修计划",
+      "企业端标记和补遗记录"
+    ],
+    "exclusionConditions": [
+      "固定检修、校准计划且已报备",
+      "网络定时中断有运营商记录",
+      "不可抗力并有完整记录"
+    ],
+    "disposition": "核查数采仪、传输链路和运维台账，判断是否存在选择性上传。",
+    "severityDefault": "MEDIUM",
+    "confidenceBase": 68,
+    "dataDeps": "需至少 7 日历史数据和传输日志；当前样本未注入周期性缺失",
+    "sortNo": 100
+  },
+  {
+    "code": "R011",
+    "name": "有效数据率不足",
+    "category": "数据质量",
+    "riskType": "数据完整性",
+    "granularity": "日",
+    "windowHours": 24,
+    "thresholdExpr": "valid_hours < 18",
+    "enabled": false,
+    "autoJudge": false,
+    "version": "v2.0",
+    "description": "单日有效小时数低于 18 小时（75%），不满足有效日均值统计要求。",
+    "legalBasis": "《生态环境法典》第一百八十三条、第一百八十四条；《生态环境监测条例》第二十三条",
+    "standardRef": "HJ 75-2017 有效日均值不少于运行时间 75%；HJ 356-2019 有效日均值参与统计数量不少于 75%",
+    "evidenceRequired": [
+      "有效和无效小时数",
+      "无效原因分类",
+      "补遗和替代记录",
+      "停运或检修报备"
+    ],
+    "exclusionConditions": [
+      "计划停运或长期停产且已报备",
+      "不可抗力并已报告"
+    ],
+    "disposition": "督促补传和运维整改，重点管理单位纳入督办。",
+    "severityDefault": "LOW",
+    "confidenceBase": 80,
+    "dataDeps": "需真实长周期数据；当前模拟数据有效小时数均不低于 18",
+    "sortNo": 110
+  },
+  {
+    "code": "R012",
+    "name": "无效标记滥用",
+    "category": "弄虚作假嫌疑",
+    "riskType": "虚假标记",
+    "granularity": "7 日",
+    "windowHours": 168,
+    "thresholdExpr": "invalid_mark_ratio > 20% or high_value_mark_count >= 3",
+    "enabled": false,
+    "autoJudge": false,
+    "version": "v2.0",
+    "description": "近 7 日非正常状态标记时长占比超过 20%，或在超标、高值时段集中标记故障、校准。",
+    "legalBasis": "《生态环境法典》第一百八十四条、第一千零八十八条；《生态环境监测条例》第二十五条第（五）项；环发〔2015〕175号第四条（十）（十二）",
+    "standardRef": "生态环境部公告2022年第21号《污染物排放自动监测设备标记规则》；HJ 76-2017",
+    "evidenceRequired": [
+      "标记时长、占比和标记原因",
+      "标记时段与浓度、流量对比",
+      "设备日志和运维记录",
+      "视频监控和现场核查记录"
+    ],
+    "exclusionConditions": [
+      "设备老化或计划检修有完整记录并已报告",
+      "标记内容与实际状态一致",
+      "标记按规则及时更正"
+    ],
+    "disposition": "核实标记真实性；虚假标记按监测数据弄虚作假处理。",
+    "severityDefault": "HIGH",
+    "confidenceBase": 75,
+    "dataDeps": "需完整企业端标记记录和浓度对比；当前样本标记量不足以判定",
+    "sortNo": 120
+  },
+  {
+    "code": "R013",
+    "name": "旁路稀释排放",
+    "category": "弄虚作假",
+    "riskType": "逃避监管",
+    "granularity": "事件",
+    "windowHours": 24,
+    "thresholdExpr": "bypass_or_dilution_detected",
+    "enabled": false,
+    "autoJudge": false,
+    "version": "v2.0",
+    "description": "通过旁路、稀释、暗管、渗井、渗坑等方式绕过自动监控排放污染物。",
+    "legalBasis": "《生态环境法典》第一百六十四条、第一千一百零八条；《生态环境监测条例》第二十五条第（四）项；环发〔2015〕175号第四条（四）",
+    "standardRef": "HJ 75-2017；排污口规范化整治和现场检查相关规范",
+    "evidenceRequired": [
+      "流量、阀门和 DCS 动作记录",
+      "视频监控和用电曲线",
+      "现场检查笔录和照片",
+      "采样比对和排放量核算"
+    ],
+    "exclusionConditions": [
+      "事故应急或检修且已报告",
+      "正常工艺排水或冷却水排放",
+      "旁路设施依法设置并有审批"
+    ],
+    "disposition": "现场核查并固定电子证据；涉嫌逃避监管的按《生态环境法典》第一千一百零八条移送公安。",
+    "severityDefault": "HIGH",
+    "confidenceBase": 90,
+    "dataDeps": "需阀门、DCS、视频、用电和现场证据",
+    "sortNo": 130
+  },
+  {
+    "code": "R014",
+    "name": "参数篡改设备干扰",
+    "category": "弄虚作假",
+    "riskType": "逃避监管",
+    "granularity": "事件",
+    "windowHours": 24,
+    "thresholdExpr": "parameter_or_device_tamper",
+    "enabled": false,
+    "autoJudge": false,
+    "version": "v2.0",
+    "description": "擅自修改量程、斜率、零点、采样周期、稀释比，暗藏操作界面、远程修改、遮挡采样口或使用模拟信号。",
+    "legalBasis": "《生态环境法典》第八十条、第一千一百零八条；《生态环境监测条例》第二十五条第（五）项；环发〔2015〕175号第四条（二）（五）（八）（九）（十三）；《刑法》第三百三十八条及法释〔2023〕7号第一条第七项（2026年修改）",
+    "standardRef": "HJ 75-2017；HJ 76-2017；HJ 212-2017",
+    "evidenceRequired": [
+      "设备参数修改日志和操作账号",
+      "设备运行日志、远程登录记录",
+      "视频监控、封条和现场照片",
+      "运维记录、校准记录和比对监测"
+    ],
+    "exclusionConditions": [
+      "有备案的校准、维修且记录完整",
+      "参数变更在允许范围并经验证",
+      "设备厂家升级且有完整记录"
+    ],
+    "disposition": "固定电子证据后开展现场检查；涉嫌犯罪的移送公安机关。",
+    "severityDefault": "HIGH",
+    "confidenceBase": 90,
+    "dataDeps": "需设备参数日志、视频和运维记录",
+    "sortNo": 140
+  },
+  {
+    "code": "R015",
+    "name": "伪造监测数据",
+    "category": "弄虚作假",
+    "riskType": "伪造证据",
+    "granularity": "事件",
+    "windowHours": 24,
+    "thresholdExpr": "fabricated_record_or_report",
+    "enabled": false,
+    "autoJudge": false,
+    "version": "v2.0",
+    "description": "未实际监测出具报告、编造数据、原始记录与报告不一致、伪造时间或签名、用其他样品替代。",
+    "legalBasis": "《生态环境法典》第八十条、第一千零八十八条、第一千零九十一条；《生态环境监测条例》第二十五条第（一）（二）（六）项；环发〔2015〕175号第五条；《刑法》第三百三十八条及法释〔2023〕7号第一条第七项（2026年修改）",
+    "standardRef": "HJ 819-2017；检验检测机构资质认定生态环境监测机构评审补充要求",
+    "evidenceRequired": [
+      "原始记录、报告和电子存储记录",
+      "采样记录、人员签字和时间",
+      "留样、质控数据和谱图",
+      "视频监控和委托合同"
+    ],
+    "exclusionConditions": [
+      "记录差异可解释且有更正凭证",
+      "留样复核结果合格",
+      "电子记录与纸质记录一致"
+    ],
+    "disposition": "开展报告与原始记录比对，对机构和责任人员实施双罚；涉嫌犯罪的移送公安机关。",
+    "severityDefault": "HIGH",
+    "confidenceBase": 95,
+    "dataDeps": "需报告、原始记录、采样记录和质控数据",
+    "sortNo": 150
+  }
+]

@@ -6,7 +6,8 @@
         <p class="page-sub">把每日汇总和逐小时读数放在同一张分析画布：看趋势、峰值、超限时段和数据完整率</p>
       </div>
       <div class="page-actions">
-        <span class="soft-pill green">最新业务日 {{ analysis.latestDate || '—' }}</span>
+        <span class="soft-pill green">分析业务日 {{ analysis.latestDate || '—' }}</span>
+        <el-button v-if="endDateAnchor" link type="primary" @click="backToLatest">回到最新业务日</el-button>
         <router-link to="/collect"><el-button><el-icon><Download /></el-icon> 采集批次</el-button></router-link>
         <el-button :loading="loading" @click="loadAnalysis"><el-icon><Refresh /></el-icon> 刷新</el-button>
       </div>
@@ -155,13 +156,15 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { CircleCheck, DataAnalysis, Download, Odometer, Refresh, TrendCharts, Warning } from '@element-plus/icons-vue'
 import api from '../api'
 import EChart from '../components/EChart.vue'
 import HelpTip from '../components/HelpTip.vue'
 
 const route = useRoute()
+const router = useRouter()
+const endDateAnchor = ref(String(route.query.endDate || ''))
 const loading = ref(false)
 const enterprises = ref([])
 const points = ref([])
@@ -541,7 +544,8 @@ async function loadAnalysis() {
         enterpriseId: enterpriseId.value,
         pointId: pointId.value || undefined,
         pollutantCode: pollutantCode.value || undefined,
-        days: days.value
+        days: days.value,
+        endDate: endDateAnchor.value || undefined
       }
     })
     analysis.value = data || {}
@@ -562,6 +566,14 @@ function onEnterpriseChange() {
 
 function onPointChange() {
   pollutantCode.value = ''
+  loadAnalysis()
+}
+
+function backToLatest() {
+  endDateAnchor.value = ''
+  const query = { ...route.query }
+  delete query.endDate
+  router.replace({ query })
   loadAnalysis()
 }
 

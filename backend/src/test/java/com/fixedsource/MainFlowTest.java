@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,6 +57,14 @@ class MainFlowTest {
                 .andReturn();
         Map<String, Object> backtestMap = read(backtest);
         assertThat(((Map<?, ?>) backtestMap.get("overall")).get("f1")).isNotNull();
+
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rule_config", Integer.class)).isEqualTo(15);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM rule_config WHERE auto_judge=TRUE", Integer.class))
+                .isEqualTo(8);
+        for (String code : List.of("R007")) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM clue WHERE rule_code=?", Integer.class, code))
+                    .as(code).isGreaterThan(0);
+        }
 
         Long clueId = jdbc.queryForObject("""
                 SELECT id FROM clue WHERE status='PENDING' AND rule_code LIKE 'R%'

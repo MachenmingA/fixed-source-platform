@@ -51,7 +51,7 @@
     </div>
 
     <div class="card" style="margin-top:18px">
-      <el-table :data="filteredLabels" style="width:100%">
+      <el-table :data="filteredLabels" style="width:100%" @row-click="openLabel">
         <el-table-column label="日期" width="110" prop="bizDate" />
         <el-table-column label="企业与点位" min-width="230">
           <template #default="{ row }">
@@ -81,9 +81,41 @@
             <el-tag :type="row.detectedCount > 0 ? 'success' : 'danger'" size="small">{{ row.detectedCount > 0 ? '已命中' : '漏报' }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="" width="86" align="right">
+          <template #default="{ row }"><el-button link type="primary" @click.stop="openLabel(row)">详情</el-button></template>
+        </el-table-column>
       </el-table>
       <div v-if="!filteredLabels.length" class="empty-block"><el-icon><DataAnalysis /></el-icon><span>当前筛选条件下没有测试标签</span></div>
     </div>
+
+    <el-dialog v-model="labelVisible" title="测试标签详情" width="600px" append-to-body destroy-on-close>
+      <div v-if="activeLabel" class="label-detail">
+        <div class="label-head">
+          <div>
+            <h3>{{ activeLabel.enterpriseName }}</h3>
+            <p>{{ activeLabel.pointName }} · {{ activeLabel.pollutantName }}（{{ activeLabel.pollutantCode }}）</p>
+          </div>
+          <el-tag :type="activeLabel.detectedCount > 0 ? 'success' : 'danger'" effect="plain">{{ activeLabel.detectedCount > 0 ? '已命中' : '漏报' }}</el-tag>
+        </div>
+        <div class="label-grid">
+          <div><span>业务日期</span><b class="mono">{{ activeLabel.bizDate }}</b></div>
+          <div><span>规则</span><b>{{ activeLabel.ruleCode }}</b></div>
+          <div><span>异常剧本</span><b>{{ typeLabel(activeLabel.anomalyType) }}</b></div>
+          <div><span>预期严重度</span><b>{{ severityMeta(activeLabel.expectedSeverity).label }}</b></div>
+          <div><span>预期时段</span><b>{{ activeLabel.startHour }}:00 — {{ activeLabel.endHour }}:00</b></div>
+          <div><span>命中线索</span><b>{{ activeLabel.detectedCount }} 条</b></div>
+        </div>
+        <div class="label-desc">
+          <span>剧本说明</span>
+          <p>{{ activeLabel.description || '—' }}</p>
+        </div>
+        <div class="label-note">测试标签由模拟源异常剧本生成，仅用于评估规则命中效果，不代表真实企业违法事实。</div>
+      </div>
+      <template #footer>
+        <el-button @click="labelVisible = false">关闭</el-button>
+        <el-button type="primary" @click="goRule">查看该规则最近线索</el-button>
+      </template>
+    </el-dialog>
 
     <div class="card card-pad tip-card" style="margin-top:18px">
       <div class="card-head"><h3 class="card-title"><span class="dot"></span> 数据口径</h3></div>
@@ -99,11 +131,15 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { DataAnalysis, Download, Refresh, Search, TrendCharts } from '@element-plus/icons-vue'
 import api from '../api'
 import HelpTip from '../components/HelpTip.vue'
 import { severityMeta } from '../utils/labels'
 
+const router = useRouter()
+const labelVisible = ref(false)
+const activeLabel = ref(null)
 const loading = ref(false)
 const summary = ref({})
 const labels = ref([])
@@ -138,6 +174,17 @@ function typeLabel(type) {
 }
 function typeShort(type) {
   return { EXCEED: '超', MISSING: '缺', CONSTANT: '恒', JUMP: '突', STATUS: '态' }[type] || '异'
+}
+
+function openLabel(row) {
+  activeLabel.value = row
+  labelVisible.value = true
+}
+
+function goRule() {
+  if (!activeLabel.value?.ruleCode) return
+  labelVisible.value = false
+  router.push({ path: '/rules', query: { rule: activeLabel.value.ruleCode } })
 }
 
 async function load() {
@@ -196,4 +243,16 @@ onMounted(load)
 .tip-grid span { font-size: 10px; line-height: 1.7; color: var(--muted); }
 @media (max-width: 1280px) { .tip-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .tip-grid { grid-template-columns: 1fr; } }
+:deep(.el-table__row) { cursor: pointer; }
+.label-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.label-head h3 { margin: 0; color: var(--ink); font-size: 15px; }
+.label-head p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+.label-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.label-grid > div { padding: 9px 11px; border: 1px solid #edf3f6; border-radius: 10px; background: #f9fcfe; }
+.label-grid span { display: block; color: var(--muted-2); font-size: 8px; }
+.label-grid b { display: block; margin-top: 4px; color: var(--ink-2); font-size: 11px; }
+.label-desc { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fffaf2; border: 1px solid #f4e6cc; }
+.label-desc span { color: #9a6a12; font-size: 9px; }
+.label-desc p { margin: 5px 0 0; color: #6b5126; font-size: 11px; line-height: 1.7; }
+.label-note { margin-top: 12px; color: var(--muted); font-size: 9px; line-height: 1.65; }
 </style>

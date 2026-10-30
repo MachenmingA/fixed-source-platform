@@ -104,6 +104,18 @@
                     未检索到可引用条款，AI 已拒答；请人工补充依据后再研判。
                   </div>
                   <p class="ai-text">{{ clue.ai.content?.explanation }}</p>
+                  <div v-if="clue.ai.content?.ruleAssessment" class="rule-assess">
+                    <div class="rule-assess-head">
+                      <b>规则符合性</b>
+                      <span>{{ clue.ai.content.ruleAssessment.ruleCode }} · {{ clue.ai.content.ruleAssessment.conclusionLabel }}</span>
+                    </div>
+                    <p><b>触发条件</b>{{ clue.ai.content.ruleAssessment.triggerCondition }}</p>
+                    <p v-if="clue.ai.content.ruleAssessment.legalBasis"><b>规则依据</b>{{ clue.ai.content.ruleAssessment.legalBasis }}</p>
+                    <p><b>已具备证据</b>{{ (clue.ai.content.ruleAssessment.evidencePresent || []).join('；') }}</p>
+                    <p><b>证据缺口</b>{{ (clue.ai.content.ruleAssessment.evidenceGaps || []).join('；') }}</p>
+                    <p v-if="(clue.ai.content.ruleAssessment.exclusionConditions || []).length"><b>排除条件</b>{{ clue.ai.content.ruleAssessment.exclusionConditions.join('；') }}</p>
+                    <p v-if="clue.ai.content.ruleAssessment.suggestedDisposition"><b>建议处置</b>{{ clue.ai.content.ruleAssessment.suggestedDisposition }}</p>
+                  </div>
                   <JevResult
                     v-if="clue.ai.content?.jev"
                     :jev="clue.ai.content.jev"
@@ -500,6 +512,11 @@ onMounted(load)
 .metric-row b { color: var(--ink); font-size: 13px; }
 .evidence-values { margin: 8px 0 0; padding-left: 15px; font-size: 10px; line-height: 1.8; color: #5c7286; }
 .ai-text { margin: 7px 0 0; font-size: 11px; line-height: 1.8; color: #496174; }
+.rule-assess { margin-top: 9px; padding: 9px 10px; border-radius: 8px; background: #fff; border: 1px solid #e6f1ec; }
+.rule-assess-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10px; color: #496174; }
+.rule-assess-head span { font-size: 9px; color: #23756d; background: #f0faf8; border-radius: 999px; padding: 2px 7px; }
+.rule-assess p { margin: 5px 0 0; font-size: 10px; line-height: 1.7; color: #5c7286; }
+.rule-assess p b { margin-right: 5px; color: #496174; }
 .refusal { margin-top: 7px; padding: 6px 8px; border-radius: 6px; background: #fff8ec; color: #a16a15; font-size: 10px; }
 .cite-collapse { margin-top: 8px; border: none; }
 .cite-collapse :deep(.el-collapse-item__header) { height: 28px; font-size: 10px; color: #6b7f92; border: none; background: transparent; }

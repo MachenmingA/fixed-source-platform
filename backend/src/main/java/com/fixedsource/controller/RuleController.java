@@ -24,9 +24,14 @@ public class RuleController {
     @GetMapping("/api/rules")
     public List<Map<String, Object>> rules() {
         return jdbc.queryForList("""
-                SELECT rule_code AS ruleCode, name, category, granularity, window_hours AS windowHours,
-                       threshold_expr AS thresholdExpr, enabled, version, description
-                FROM rule_config ORDER BY rule_code
+                SELECT rule_code AS ruleCode, name, category, risk_type AS riskType, granularity,
+                       window_hours AS windowHours, threshold_expr AS thresholdExpr, enabled,
+                       auto_judge AS autoJudge, version, description, legal_basis AS legalBasis,
+                       standard_ref AS standardRef, evidence_required AS evidenceRequired,
+                       exclusion_conditions AS exclusionConditions, disposition,
+                       severity_default AS severityDefault, confidence_base AS confidenceBase,
+                       data_deps AS dataDeps, sort_no AS sortNo
+                FROM rule_config ORDER BY sort_no, rule_code
                 """);
     }
 
@@ -51,8 +56,13 @@ public class RuleController {
         jdbc.update("INSERT INTO audit_log(action,target_type,target_id,operator,detail) VALUES (?,?,?,?,?)",
                 "UPDATE_RULE", "RULE", code, user.name(), "更新规则配置");
         return jdbc.queryForList("""
-                SELECT rule_code AS ruleCode, name, category, granularity, window_hours AS windowHours,
-                       threshold_expr AS thresholdExpr, enabled, version, description
+                SELECT rule_code AS ruleCode, name, category, risk_type AS riskType, granularity,
+                       window_hours AS windowHours, threshold_expr AS thresholdExpr, enabled,
+                       auto_judge AS autoJudge, version, description, legal_basis AS legalBasis,
+                       standard_ref AS standardRef, evidence_required AS evidenceRequired,
+                       exclusion_conditions AS exclusionConditions, disposition,
+                       severity_default AS severityDefault, confidence_base AS confidenceBase,
+                       data_deps AS dataDeps, sort_no AS sortNo
                 FROM rule_config WHERE rule_code=?
                 """, code).stream().findFirst().orElse(Map.of());
     }

@@ -165,6 +165,11 @@ public class MockSourceService {
         anom(0, "P001-1", "SO2", "EXCEED", 9, 11, 85, "NORMAL");
         anom(0, "P002-1", "NOX", "MISSING", 4, 8, 0, "NORMAL");
         anom(0, "P003-2", "COD", "CONSTANT", 2, 7, 88, "NORMAL");
+        anom(0, "P004-2", "PM", "ZERO", 1, 4, 0, "NORMAL");
+
+        anom(1, "P006-2", "VOC", "ZERO", 3, 6, 0, "NORMAL");
+        anom(3, "P008-2", "COD", "EDGE", 9, 12, 0, "NORMAL");
+        anom(5, "P009-1", "NOX", "EDGE", 14, 17, 0, "NORMAL");
     }
 
     private static void anom(int offset, String pointId, String pollutant, String type, int start, int end, double value, String status) {
@@ -248,6 +253,8 @@ public class MockSourceService {
                                 if (hour == anomaly.startHour()) value = anomaly.value();
                             }
                             case "STATUS" -> status = anomaly.status();
+                            case "ZERO" -> value = 0;
+                            case "EDGE" -> value = round(pollutant.limit() * 0.93);
                             default -> { }
                         }
                     }
@@ -317,7 +324,8 @@ public class MockSourceService {
         Random random = new Random(seed);
         if (random.nextInt(100) >= chance) return null;
         int kind = random.nextInt(100);
-        String type = kind < 40 ? "EXCEED" : kind < 60 ? "MISSING" : kind < 80 ? "CONSTANT" : kind < 90 ? "JUMP" : "STATUS";
+        String type = kind < 36 ? "EXCEED" : kind < 54 ? "MISSING" : kind < 70 ? "CONSTANT"
+                : kind < 80 ? "JUMP" : kind < 88 ? "STATUS" : kind < 94 ? "ZERO" : "EDGE";
         int start;
         int duration;
         switch (type) {
@@ -325,6 +333,8 @@ public class MockSourceService {
             case "CONSTANT" -> { start = 1 + random.nextInt(14); duration = 6 + random.nextInt(3); }
             case "JUMP" -> { start = 1 + random.nextInt(21); duration = 0; }
             case "STATUS" -> { start = 1 + random.nextInt(18); duration = 3 + random.nextInt(4); }
+            case "ZERO" -> { start = 1 + random.nextInt(18); duration = 3 + random.nextInt(3); }
+            case "EDGE" -> { start = 1 + random.nextInt(16); duration = 3 + random.nextInt(3); }
             default -> { start = 1 + random.nextInt(19); duration = 2 + random.nextInt(4); }
         }
         int end = Math.min(23, start + duration);
@@ -334,6 +344,7 @@ public class MockSourceService {
             case "EXCEED" -> round(pollutant.limit() * (1.25 + random.nextDouble() * 0.5));
             case "CONSTANT" -> round(pollutant.limit() * 0.45);
             case "JUMP" -> round(pollutant.limit() * 0.85);
+            case "EDGE" -> round(pollutant.limit() * 0.93);
             default -> 0;
         };
         String status = "STATUS".equals(type)
@@ -354,7 +365,10 @@ public class MockSourceService {
                 String[] parts = entry.getKey().split("\\|");
                 if (parts.length < 3) continue;
                 Map<String, Object> label = labelFor(date, parts[1], parts[2], entry.getValue());
-                if (label != null) labels.add(label);
+                if (label != null) {
+                    labels.add(label);
+                    addPostExceedLabel(label, entry.getValue(), labels);
+                }
             }
         }
         for (PointDef point : POINTS) {
@@ -363,10 +377,26 @@ public class MockSourceService {
                 Anomaly anomaly = generatedAnomalyForDay(date, point.id(), pollutantCode, offset <= 7 ? 12 : 5);
                 if (anomaly == null) continue;
                 Map<String, Object> label = labelFor(date, point.id(), pollutantCode, anomaly);
-                if (label != null) labels.add(label);
+                if (label != null) {
+                    labels.add(label);
+                    addPostExceedLabel(label, anomaly, labels);
+                }
             }
         }
         return labels;
+    }
+
+    private void addPostExceedLabel(Map<String, Object> base, Anomaly anomaly, List<Map<String, Object>> labels) {
+        if (!"EXCEED".equals(anomaly.type()) || anomaly.endHour() >= 23) return;
+        Map<String, Object> derived = new LinkedHashMap<>(base);
+        derived.put("ruleCode", "R007");
+        derived.put("anomalyType", "POST_EXCEED_DROP");
+        derived.put("startHour", anomaly.endHour() + 1);
+        derived.put("endHour", anomaly.endHour() + 1);
+        derived.put("expectedSeverity", "MEDIUM");
+        derived.put("scenario", "POST_EXCEED_DROP");
+        derived.put("description", String.valueOf(base.get("description")) + "；次小时骤降");
+        labels.add(derived);
     }
 
     private Map<String, Object> labelFor(LocalDate date, String pointId, String pollutantCode, Anomaly anomaly) {
@@ -379,9 +409,12 @@ public class MockSourceService {
             case "CONSTANT" -> "R003";
             case "JUMP" -> "R004";
             case "STATUS" -> "R005";
+            case "ZERO" -> "R008";
+            case "EDGE" -> "R009";
             default -> "R000";
         };
         String severity = "STATUS".equals(anomaly.type()) ? "HIGH"
+                : "EDGE".equals(anomaly.type()) ? "LOW"
                 : ("EXCEED".equals(anomaly.type()) && anomaly.value() >= pollutant.limit() * 1.3 ? "HIGH" : "MEDIUM");
         Map<String, Object> label = new LinkedHashMap<>();
         label.put("bizDate", date.toString());

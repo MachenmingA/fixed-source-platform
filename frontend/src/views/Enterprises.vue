@@ -21,6 +21,7 @@
           <el-option v-for="r in regions" :key="r" :label="r" :value="r" />
         </el-select>
         <el-select v-model="filters.riskLevel" placeholder="全部风险等级" clearable>
+          <el-option label="C / D 高风险" value="C,D" />
           <el-option v-for="r in ['A','B','C','D']" :key="r" :label="`${r} 级`" :value="r" />
         </el-select>
         <el-select v-model="filters.status" placeholder="全部台账状态" clearable>
@@ -131,10 +132,10 @@ const list = ref([])
 const editVisible = ref(false)
 const editing = ref(null)
 const filters = reactive({
-  keyword: '',
-  region: route.query.region || '',
-  riskLevel: '',
-  status: ''
+  keyword: String(route.query.keyword || ''),
+  region: String(route.query.region || ''),
+  riskLevel: String(route.query.riskLevel || ''),
+  status: String(route.query.status || '')
 })
 const regions = BEIJING_DISTRICT_NAMES
 const showContact = ref(window.innerWidth >= 1400)
@@ -184,8 +185,11 @@ function openEdit(row) {
 async function load() {
   loading.value = true
   try {
-    const { data } = await api.get('/enterprises', { params: filters })
-    list.value = data
+    const levels = String(filters.riskLevel || '').split(',').map((item) => item.trim()).filter(Boolean)
+    const params = { ...filters }
+    if (levels.length > 1) delete params.riskLevel
+    const { data } = await api.get('/enterprises', { params })
+    list.value = levels.length > 1 ? data.filter((item) => levels.includes(item.riskLevel)) : data
   } finally {
     loading.value = false
   }

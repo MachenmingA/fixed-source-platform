@@ -289,6 +289,8 @@ public class TaskService {
                        FORMATDATETIME(t.due_at,'yyyy-MM-dd HH:mm') AS dueAt,
                        FORMATDATETIME(t.dispatched_at,'yyyy-MM-dd HH:mm') AS dispatchedAt,
                        FORMATDATETIME(t.feedback_at,'yyyy-MM-dd HH:mm') AS feedbackAt,
+                       FORMATDATETIME(t.created_at,'yyyy-MM-dd HH:mm') AS createdAt,
+                       FORMATDATETIME(t.closed_at,'yyyy-MM-dd HH:mm') AS closedAt,
                        e.name AS enterpriseName
                 FROM inspection_task t JOIN enterprise e ON e.id=t.enterprise_id WHERE t.id=?
                 """, id);
@@ -303,6 +305,8 @@ public class TaskService {
                        FORMATDATETIME(t.due_at,'yyyy-MM-dd HH:mm') AS dueAt,
                        FORMATDATETIME(t.dispatched_at,'yyyy-MM-dd HH:mm') AS dispatchedAt,
                        FORMATDATETIME(t.feedback_at,'yyyy-MM-dd HH:mm') AS feedbackAt,
+                       FORMATDATETIME(t.created_at,'yyyy-MM-dd HH:mm') AS createdAt,
+                       FORMATDATETIME(t.closed_at,'yyyy-MM-dd HH:mm') AS closedAt,
                        e.name AS enterpriseName
                 FROM inspection_task t JOIN enterprise e ON e.id=t.enterprise_id WHERE t.task_no=?
                 """, taskNo);
