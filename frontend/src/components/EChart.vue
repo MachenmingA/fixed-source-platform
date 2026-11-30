@@ -42,12 +42,14 @@ function render() {
   const defaults = {
     backgroundColor: 'transparent',
     color: seriesColors,
-    textStyle: { color: mutedColor, fontFamily: 'Microsoft YaHei, sans-serif' },
+    textStyle: { color: mutedColor, fontFamily: 'Microsoft YaHei, sans-serif', fontSize: 12 },
+    animationDuration: 520,
+    animationEasing: 'cubicOut',
     tooltip: {
       backgroundColor: readToken(style, '--card', '#ffffff'),
       borderColor,
       textStyle: { color: textColor },
-      extraCssText: 'border-radius:8px;box-shadow:0 6px 18px rgba(24,50,59,.12);'
+      extraCssText: 'border-radius:10px;box-shadow:0 10px 26px rgba(24,50,59,.16);padding:9px 11px;'
     }
   }
   chart.setOption({

@@ -1697,4 +1697,89 @@ onBeforeUnmount(() => {
   .route-bar { flex-wrap: wrap; }
   .hub-footer { flex-direction: column; }
 }
+
+/* ---------- 可读性与视觉层级增强 ---------- */
+.hub-hero {
+  border-radius: 14px;
+  border-color: #d9e8e5;
+  background:
+    radial-gradient(680px 240px at 0% -20%, rgba(22, 135, 121, 0.1), transparent 60%),
+    linear-gradient(120deg, #ffffff, #f8fcfb 70%);
+  box-shadow: 0 10px 30px rgba(24, 50, 59, 0.06);
+}
+.hub-hero::after { display: block; opacity: 0.55; }
+.hub-hero .hero-grid { display: block; opacity: 0.6; }
+.hero-eyebrow { font-size: 9.5px; letter-spacing: 1.8px; }
+.hero-copy p { font-size: 12.5px; }
+.hero-live { font-size: 11px; }
+.hero-updated { font-size: 10.5px; }
+.route-node b { font-size: 11.5px; }
+.route-node small { font-size: 10px; }
+.route-index { font-size: 9.5px; }
+.route-note { font-size: 9.5px; }
+.hub-kpi { border-radius: 12px; }
+.hub-kpi-copy span { font-size: 11px; color: var(--muted); }
+.hub-kpi-copy strong small { font-size: 10.5px; }
+.hub-kpi-copy em { font-size: 10px; color: var(--muted); }
+.hub-card { border-radius: 14px; }
+.hub-kicker { font-size: 9px; color: #7f95a2; }
+.hub-card-head h2 { font-size: 15px; }
+.head-count { font-size: 10.5px; color: var(--muted); }
+.link-action { font-size: 11px; }
+.catalog-item { transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease; }
+.catalog-item:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(25, 63, 88, 0.07); }
+.catalog-title b { font-size: 13px; }
+.catalog-title span { font-size: 9.5px; }
+.sensitivity { font-size: 9px; padding: 3px 7px; }
+.catalog-item p { font-size: 11px; color: var(--muted); }
+.catalog-meta { font-size: 10px; color: var(--muted); }
+.catalog-source { font-size: 10px; }
+.mini-action { font-size: 10px; }
+.open-endpoint span { font-size: 10px; }
+.open-endpoint code { font-size: 10px; }
+.open-key span { font-size: 9.5px; }
+.open-key code { font-size: 11px; }
+.open-key button { font-size: 10px; }
+.open-note { font-size: 10px; color: var(--muted); }
+.dataset-focus { font-size: 10.5px; }
+.flow-latest { font-size: 9px; }
+.flow-source b { font-size: 12px; }
+.flow-source small { font-size: 10px; }
+.flow-source em { font-size: 8px; }
+.flow-target b { font-size: 10.5px; }
+.flow-target small { font-size: 9.5px; }
+.flow-empty { font-size: 10.5px; }
+.flow-foot { font-size: 10px; }
+.flow-foot-right { font-size: 9px; }
+.package-panel :deep(.el-table) { font-size: 12px; }
+.package-panel :deep(.el-table th.el-table__cell) { height: 38px; font-size: 11px; }
+.package-panel :deep(.el-table td.el-table__cell) { padding: 9px 0; }
+.package-cell b { font-size: 12px; }
+.package-cell small { font-size: 9.5px; }
+.record-count { font-size: 11.5px; }
+.dispatch-summary { font-size: 10.5px; }
+.dispatch-summary em { font-size: 9px; }
+.status-pill { font-size: 9.5px; padding: 4px 8px; }
+.table-time { font-size: 10px; }
+.table-link { font-size: 10.5px; }
+.empty-state { font-size: 10.5px; }
+.head-actions .link-action { font-size: 10.5px; }
+.quality-ring span { font-size: 9.5px; }
+.quality-ring strong small { font-size: 10px; }
+.quality-list div { font-size: 10.5px; }
+.quality-list b small { font-size: 9px; }
+.quality-foot { font-size: 10px; }
+.subscriber-name b { font-size: 11px; }
+.subscriber-name span { font-size: 9px; }
+.online-label { font-size: 9.5px; }
+.subscriber-endpoint { font-size: 9.5px; }
+.receipt-main b { font-size: 10.5px; }
+.receipt-main span { font-size: 9px; }
+.receipt-meta span { font-size: 9px; }
+.retry-link { font-size: 9.5px; }
+.hub-footer { font-size: 10px; }
+.publish-preview span { font-size: 10px; }
+.publish-preview b { font-size: 11px; }
+.publish-targets span { font-size: 10px; }
+.publish-note { font-size: 10.5px; }
 </style>

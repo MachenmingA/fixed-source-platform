@@ -40,7 +40,80 @@
       <span class="ticker-owner">值班 {{ auth.user?.name || '—' }} · {{ auth.user?.roleLabel || '监管人员' }}</span>
     </div>
 
+    <div class="kpi-grid">
+      <div class="kpi" v-for="kpi in kpiCards" :key="kpi.label" :class="kpi.tone">
+        <span class="kpi-icon"><el-icon><component :is="kpi.icon" /></el-icon></span>
+        <div class="kpi-body">
+          <div class="kpi-label">{{ kpi.label }}</div>
+          <div class="kpi-value"><CountUp :value="kpi.value" /><small>{{ kpi.unit }}</small></div>
+          <div class="kpi-hint">{{ kpi.hint }}</div>
+        </div>
+        <span class="kpi-index">{{ kpi.index }}</span>
+      </div>
+    </div>
+
     <div class="screen-body">
+
+      <aside class="screen-col side-col left-col">
+        <section class="panel rank-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="panel-kicker">RISK RANKING</span>
+              <h2>企业风险排行<HelpTip text="按综合风险分排序的前 10 家企业，点击可直接在地图定位并查看画像摘要。" /></h2>
+            </div>
+            <router-link class="panel-link" to="/enterprises">全部 <el-icon><ArrowRight /></el-icon></router-link>
+          </div>
+          <div class="rank-list">
+            <button
+              v-for="(row, index) in riskRanking.slice(0, 7)"
+              :key="row.id"
+              class="rank-row"
+              :class="{ active: String(selectedEnterpriseId) === String(row.id) }"
+              @click="selectEnterprise(row)"
+            >
+              <span class="rank-no" :class="{ hot: index < 3 }">{{ String(index + 1).padStart(2, '0') }}</span>
+              <span class="rank-main">
+                <span class="rank-top">
+                  <b>{{ row.name }}</b>
+                  <span>{{ row.region }}</span>
+                </span>
+                <span class="rank-bar"><i :style="{ width: `${Math.min(100, row.riskScore || 0)}%`, background: riskMeta(row.riskLevel).color }"></i></span>
+              </span>
+              <span class="rank-score" :style="{ color: riskMeta(row.riskLevel).color }">{{ row.riskScore }}</span>
+            </button>
+            <div v-if="!riskRanking.length" class="empty-line">暂无风险排行数据</div>
+          </div>
+        </section>
+
+        <section class="panel watch-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="panel-kicker">HIGH RISK WATCH</span>
+              <h2>高风险企业<HelpTip text="C、D 两级企业需优先关注；点击可在地图上定位。" /></h2>
+            </div>
+            <span class="head-note">{{ highRiskCount }} 家</span>
+          </div>
+          <div class="watch-list">
+            <button
+              v-for="row in highRiskList"
+              :key="row.id"
+              class="watch-row"
+              @click="selectEnterprise(row)"
+            >
+              <span class="watch-avatar" :style="{ background: riskMeta(row.riskLevel).color }">{{ (row.name || '企').slice(0, 1) }}</span>
+              <span class="watch-main">
+                <b>{{ row.name }}</b>
+                <span>{{ row.industry }} · {{ row.region }}</span>
+              </span>
+              <span class="watch-score">
+                <strong :style="{ color: riskMeta(row.riskLevel).color }">{{ row.riskScore }}</strong>
+                <small>{{ row.riskLevel }} 级</small>
+              </span>
+            </button>
+            <div v-if="!highRiskList.length" class="empty-line">当前没有高风险企业</div>
+          </div>
+        </section>
+      </aside>
 
       <main class="screen-col center-col">
         <section class="panel map-panel">
@@ -168,6 +241,95 @@
 
       </main>
 
+      <aside class="screen-col side-col right-col">
+        <section class="panel event-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="panel-kicker">LIVE EVENTS</span>
+              <h2>实时事件<HelpTip text="最新聚合的异常事件，按优先级 P1–P3 排队；点击进入事件详情。" /></h2>
+            </div>
+            <span class="head-note"><b class="amber">{{ overview.eventPending || 0 }}</b> 件待处置</span>
+          </div>
+          <div class="event-feed">
+            <button
+              v-for="event in recentEvents.slice(0, 5)"
+              :key="event.id"
+              class="event-row"
+              @click="openEvent(event)"
+            >
+              <span class="event-priority" :class="String(event.priority || '').toLowerCase()">{{ event.priority }}</span>
+              <span class="event-main">
+                <b>{{ event.title }}</b>
+                <span>{{ event.enterpriseName }} · {{ event.startTime }}</span>
+              </span>
+              <span class="event-side">
+                <em :class="`s-${String(event.status || '').toLowerCase()}`">{{ statusMeta(event.status).label }}</em>
+                <span>{{ event.credibility || 0 }}% 可信</span>
+              </span>
+            </button>
+            <div v-if="!recentEvents.length" class="empty-line">暂无异常事件</div>
+          </div>
+          <router-link class="panel-foot-link" to="/events">查看全部事件<el-icon><ArrowRight /></el-icon></router-link>
+        </section>
+
+        <section class="panel task-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="panel-kicker">TASK QUEUE</span>
+              <h2>待办任务<HelpTip text="尚未关闭的核查任务，按状态和期限排序；超期任务以红色标注。" /></h2>
+            </div>
+            <span class="head-note">{{ overview.taskOpen || 0 }} 件</span>
+          </div>
+          <div class="task-list">
+            <button
+              v-for="task in openTasks"
+              :key="task.id"
+              class="task-row"
+              @click="router.push('/tasks')"
+            >
+              <span class="task-state" :class="String(task.status || '').toLowerCase()">{{ statusMeta(task.status).label }}</span>
+              <span class="task-main">
+                <b>{{ task.title }}</b>
+                <span>{{ task.enterpriseName }} · {{ task.assignee || '未指派' }}</span>
+              </span>
+              <span v-if="task.slaStatus === 'OVERDUE'" class="task-overdue">超期</span>
+              <span v-else class="task-urge">{{ String(task.dueAt || '').slice(5) }}</span>
+            </button>
+            <div v-if="!openTasks.length" class="empty-line">暂无待办任务</div>
+          </div>
+        </section>
+
+        <section class="panel quality-panel batch-panel">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="panel-kicker">DATA QUALITY</span>
+              <h2>采集与数据质量<HelpTip text="最新批次的接收完成率，以及线索、质控问题、AI 研判和任务闭环情况。" /></h2>
+            </div>
+            <span class="status-tag" :class="{ warn: collectRate < 90 }">{{ latestBatch?.status || '—' }}</span>
+          </div>
+          <div class="batch-body">
+            <div class="batch-line">
+              <div>
+                <span>最新批次</span>
+                <b>{{ latestBatch?.batchNo || '—' }}</b>
+              </div>
+              <div class="batch-rate">{{ collectRate }}<small>%</small></div>
+            </div>
+            <div class="quality-bar"><i :style="{ width: `${Math.min(100, collectRate)}%` }"></i></div>
+            <div class="quality-meta">
+              <span>接收 {{ latestBatch?.receivedCount ?? 0 }} / 预期 {{ latestBatch?.expectedCount ?? 0 }}</span>
+              <span>{{ latestBatch?.finishedAt || '—' }}</span>
+            </div>
+            <div class="quality-grid">
+              <div><span>待复核线索</span><b>{{ overview.cluePending || 0 }}</b><small>条</small></div>
+              <div><span>近 7 日质控问题</span><b :class="{ red: (overview.qualityIssues7d || 0) > 0 }">{{ overview.qualityIssues7d || 0 }}</b><small>条</small></div>
+              <div><span>AI 已研判</span><b>{{ overview.aiDone || 0 }}</b><small>条</small></div>
+              <div><span>任务闭环率</span><b>{{ overview.closureRate || 0 }}</b><small>%</small></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
     </div>
 
     <footer class="screen-footer">
@@ -225,12 +387,14 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  ArrowRight, FullScreen, HomeFilled, Menu, Refresh, SwitchButton, VideoPlay
+  ArrowRight, Bell, CircleCheck, Document, FullScreen, HomeFilled, Menu, OfficeBuilding,
+  Refresh, SwitchButton, Tickets, VideoPlay, Warning
 } from '@element-plus/icons-vue'
 import api from '../api'
 import BeijingRiskMap from '../components/BeijingRiskMap.vue'
 import CountUp from '../components/CountUp.vue'
 import HelpTip from '../components/HelpTip.vue'
+import { statusMeta } from '../utils/labels'
 import { productionMeta } from '../utils/dicts'
 import { auth, can, clearAuth } from '../store'
 import { menuGroups } from '../utils/menus'
@@ -264,6 +428,55 @@ const latestBatch = computed(() => overview.value.latestBatch || null)
 const mapEnterprises = computed(() => overview.value.mapEnterprises || [])
 const regionStats = computed(() => overview.value.regionStats || [])
 const riskRanking = computed(() => overview.value.riskRanking || [])
+const recentEvents = computed(() => overview.value.recentEvents || [])
+const openTasks = computed(() => overview.value.openTasks || [])
+const highRiskCount = computed(() => Number(overview.value.highRiskCount || 0))
+
+const highRiskList = computed(() =>
+  [...mapEnterprises.value]
+    .filter((item) => item.riskLevel === 'C' || item.riskLevel === 'D')
+    .sort((a, b) => Number(b.riskScore || 0) - Number(a.riskScore || 0))
+    .slice(0, 5)
+)
+
+const collectRate = computed(() => {
+  const batch = latestBatch.value
+  if (!batch) return 0
+  const expected = Number(batch.expectedCount || 0)
+  if (!expected) return Number(batch.receivedCount || 0) > 0 ? 100 : 0
+  return Math.min(100, Math.round((Number(batch.receivedCount || 0) * 100) / expected))
+})
+
+const kpiCards = computed(() => {
+  const active = Number(overview.value.activeEnterpriseCount || 0)
+  const high = Number(overview.value.highRiskCount || 0)
+  return [
+    {
+      label: '在管企业', value: active, unit: '家', icon: OfficeBuilding, tone: 'tone-teal', index: '01',
+      hint: `台账 ${overview.value.enterpriseCount || 0} 家 · 点位 ${overview.value.pointCount || 0} 个`
+    },
+    {
+      label: '高风险企业', value: high, unit: '家', icon: Warning, tone: 'tone-red', index: '02',
+      hint: active ? `占在管企业 ${Math.round((high * 100) / active)}%` : '暂无在管企业'
+    },
+    {
+      label: '待处置事件', value: Number(overview.value.eventPending || 0), unit: '件', icon: Bell, tone: 'tone-amber', index: '03',
+      hint: `P1 紧急 ${p1Count.value} 件`
+    },
+    {
+      label: '待复核线索', value: Number(overview.value.cluePending || 0), unit: '条', icon: Document, tone: 'tone-blue', index: '04',
+      hint: `累计线索 ${overview.value.totalClues || 0} 条`
+    },
+    {
+      label: '未闭环任务', value: Number(overview.value.taskOpen || 0), unit: '件', icon: Tickets, tone: 'tone-violet', index: '05',
+      hint: `超期 ${overview.value.slaOverdue || 0} 件`
+    },
+    {
+      label: '任务闭环率', value: Number(overview.value.closureRate || 0), unit: '%', icon: CircleCheck, tone: 'tone-green', index: '06',
+      hint: `已关闭 ${overview.value.taskClosed || 0} 件`
+    }
+  ]
+})
 
 
 const p1Count = computed(() => {
@@ -359,6 +572,10 @@ function resetMap() {
 
 function openProfile(row) {
   if (row?.id) router.push(`/enterprises/${row.id}`)
+}
+
+function openEvent(row) {
+  if (row?.id) router.push(`/events/${row.id}`)
 }
 
 function editEnterprise(row) {
@@ -556,9 +773,9 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 28px rgba(47, 227, 200, 0.28);
 }
 .screen-kicker {
-  font-size: 8px;
+  font-size: 9.5px;
   letter-spacing: 2px;
-  color: rgba(123, 176, 181, 0.7);
+  color: rgba(136, 188, 193, 0.8);
   font-family: "Cascadia Code", Consolas, monospace;
 }
 .screen-brand h1 {
@@ -589,7 +806,7 @@ onBeforeUnmount(() => {
   background: rgba(47, 227, 200, 0.07);
   border-radius: 999px;
   color: #8cebDF;
-  font-size: 10px;
+  font-size: 11px;
 }
 .live-chip i,
 .screen-footer i {
@@ -617,7 +834,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: 11.5px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -649,8 +866,8 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(56, 119, 129, 0.24);
   border-radius: 8px;
   background: linear-gradient(90deg, rgba(12, 45, 53, 0.84), rgba(6, 27, 37, 0.54));
-  font-size: 10px;
-  color: #90afb4;
+  font-size: 11.5px;
+  color: #9fbcc0;
   overflow: hidden;
 }
 .ticker-label {
@@ -661,7 +878,7 @@ onBeforeUnmount(() => {
   border-right: 1px solid rgba(56, 119, 129, 0.32);
   color: #4fe6d3;
   font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 1px;
   flex-shrink: 0;
 }
@@ -717,10 +934,10 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 .kpi-body { min-width: 0; }
-.kpi-label { font-size: 10px; color: var(--screen-muted); letter-spacing: 0.5px; }
+.kpi-label { font-size: 11.5px; color: var(--screen-muted); letter-spacing: 0.4px; }
 .kpi-value {
   margin-top: 2px;
-  font-size: 23px;
+  font-size: 25px;
   line-height: 1.05;
   font-weight: 700;
   letter-spacing: -0.5px;
@@ -728,20 +945,22 @@ onBeforeUnmount(() => {
   color: #eefffd;
   text-shadow: 0 0 18px rgba(47, 227, 200, 0.16);
 }
-.kpi-value small { margin-left: 3px; font-size: 10px; font-weight: 400; color: var(--screen-muted); }
-.kpi-hint { margin-top: 2px; font-size: 9px; color: #668a90; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-value small { margin-left: 3px; font-size: 11px; font-weight: 400; color: var(--screen-muted); }
+.kpi-hint { margin-top: 2px; font-size: 10.5px; color: #7d9fa5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kpi-index {
   position: absolute;
   right: 9px;
   bottom: 5px;
   font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 8px;
-  color: rgba(103, 150, 155, 0.4);
+  font-size: 9px;
+  color: rgba(120, 170, 176, 0.45);
 }
 .tone-red .kpi-icon { color: #f87171; background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.24); }
 .tone-red .kpi-value { text-shadow: 0 0 18px rgba(248,113,113,0.18); }
 .tone-amber .kpi-icon { color: #fbbf24; background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.24); }
 .tone-blue .kpi-icon { color: #60a5fa; background: rgba(96,165,250,0.08); border-color: rgba(96,165,250,0.24); }
+.tone-violet .kpi-icon { color: #a5b4fc; background: rgba(165,180,252,0.08); border-color: rgba(165,180,252,0.24); }
+.tone-green .kpi-icon { color: #4ade80; background: rgba(74,222,128,0.08); border-color: rgba(74,222,128,0.24); }
 
 .screen-body {
   position: relative;
@@ -749,12 +968,13 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 300px minmax(0, 1fr) 330px;
   gap: 12px;
   margin-top: 10px;
   align-items: stretch;
 }
 .screen-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow: hidden; }
+.side-col { gap: 10px; }
 .center-col { min-width: 0; min-height: 0; }
 
 .panel {
@@ -786,24 +1006,25 @@ onBeforeUnmount(() => {
 .panel-kicker {
   display: block;
   font-family: "Cascadia Code", Consolas, monospace;
-  font-size: 7px;
-  letter-spacing: 1.5px;
-  color: rgba(74, 143, 149, 0.8);
+  font-size: 9px;
+  letter-spacing: 1.3px;
+  color: rgba(94, 160, 166, 0.85);
 }
 .panel-title h2 {
   margin: 3px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.3px;
   color: #d9f3f3;
 }
-.head-note { font-size: 9px; color: #688c92; }
+.head-note { font-size: 10.5px; color: #7d9fa5; white-space: nowrap; }
 .panel-link {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 9px;
+  font-size: 10.5px;
   color: #4fc8bd;
+  white-space: nowrap;
 }
 .panel-foot-link {
   display: flex;
@@ -813,18 +1034,24 @@ onBeforeUnmount(() => {
   padding: 9px;
   border-top: 1px solid rgba(56, 119, 129, 0.2);
   color: #5fbeb6;
-  font-size: 9px;
+  font-size: 10.5px;
 }
-.empty-line { padding: 16px 14px; text-align: center; color: #5d7f85; font-size: 10px; }
+.empty-line { padding: 16px 14px; text-align: center; color: #7d9fa5; font-size: 11px; }
 
-.rank-panel { flex: 0 0 auto; min-height: 0; }
-.rank-list { padding: 0 9px 10px; overflow: auto; }
+.rank-panel { flex: 1.05; min-height: 0; display: flex; flex-direction: column; }
+.rank-list { flex: 1; min-height: 0; padding: 0 9px 10px; overflow: auto; }
+.rank-list::-webkit-scrollbar,
+.watch-list::-webkit-scrollbar,
+.event-feed::-webkit-scrollbar { width: 3px; }
+.rank-list::-webkit-scrollbar-thumb,
+.event-feed::-webkit-scrollbar-thumb,
+.watch-list::-webkit-scrollbar-thumb { background: rgba(79, 144, 150, 0.28); border-radius: 3px; }
 .rank-row {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 5px 7px;
+  padding: 6px 7px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -836,23 +1063,23 @@ onBeforeUnmount(() => {
 .rank-row:hover,
 .rank-row.active { background: rgba(47, 227, 200, 0.075); }
 .rank-no {
-  width: 21px;
-  height: 21px;
+  width: 22px;
+  height: 22px;
   border-radius: 5px;
   background: rgba(63, 108, 116, 0.22);
-  color: #6f9499;
+  color: #8fb0b5;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 8px;
+  font-size: 10px;
   font-family: "Cascadia Code", Consolas, monospace;
   flex-shrink: 0;
 }
 .rank-no.hot { background: rgba(47, 227, 200, 0.13); color: #4fe6d3; }
 .rank-main { flex: 1; min-width: 0; }
 .rank-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rank-top b { font-size: 10px; color: #c9e5e7; font-weight: 500; white-space: nowrap; }
-.rank-top span { font-size: 8px; color: #62838a; white-space: nowrap; }
+.rank-top b { font-size: 11.5px; color: #d4ecee; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-top span { font-size: 9.5px; color: #789ba1; white-space: nowrap; }
 .rank-bar {
   height: 3px;
   margin-top: 5px;
@@ -867,12 +1094,11 @@ onBeforeUnmount(() => {
   background: linear-gradient(90deg, rgba(47, 227, 200, 0.32), #2fe3c8);
   box-shadow: 0 0 8px rgba(47, 227, 200, 0.38);
 }
-.rank-score { width: 28px; text-align: right; font-size: 12px; color: #e8fffd; font-weight: 600; }
+.rank-score { width: 28px; text-align: right; font-size: 13px; color: #e8fffd; font-weight: 600; }
 
-.high-risk-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.high-risk-panel,
+.watch-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .watch-list { flex: 1; min-height: 0; padding: 0 9px 9px; overflow: auto; }
-.watch-list::-webkit-scrollbar { width: 3px; }
-.watch-list::-webkit-scrollbar-thumb { background: rgba(79, 144, 150, 0.28); border-radius: 3px; }
 .watch-row {
   width: 100%;
   display: flex;
@@ -888,11 +1114,11 @@ onBeforeUnmount(() => {
 }
 .watch-row:hover { background: rgba(47, 227, 200, 0.06); }
 .watch-avatar {
-  width: 26px;
-  height: 26px;
+  width: 27px;
+  height: 27px;
   border-radius: 7px;
   color: #04131a;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -901,36 +1127,36 @@ onBeforeUnmount(() => {
   opacity: 0.9;
 }
 .watch-main { flex: 1; min-width: 0; }
-.watch-main b { display: block; font-size: 10px; font-weight: 500; color: #cbe5e7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.watch-main span { display: block; margin-top: 2px; font-size: 8px; color: #66888e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.watch-main b { display: block; font-size: 11.5px; font-weight: 500; color: #d4ecee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.watch-main span { display: block; margin-top: 2px; font-size: 9.5px; color: #789ba1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .watch-score { text-align: right; }
-.watch-score strong { display: block; font-size: 13px; line-height: 1; }
-.watch-score small { font-size: 8px; color: #6d8d92; }
-.watch-index { font-size: 7px; color: rgba(109, 141, 146, 0.4); font-family: "Cascadia Code", Consolas, monospace; }
+.watch-score strong { display: block; font-size: 14px; line-height: 1; }
+.watch-score small { font-size: 9px; color: #7d9fa5; }
 
 .quality-panel { flex: 0.94; min-height: 178px; }
 .status-tag {
-  padding: 3px 7px;
+  padding: 3px 8px;
   border: 1px solid rgba(47, 227, 200, 0.24);
   border-radius: 999px;
   color: #63dcca;
-  font-size: 8px;
+  font-size: 9.5px;
   background: rgba(47, 227, 200, 0.06);
 }
 .status-tag.warn { color: #fbbf24; border-color: rgba(251,191,36,0.25); background: rgba(251,191,36,0.06); }
+.batch-body { padding: 0 0 2px; }
 .batch-line { display: flex; justify-content: space-between; align-items: flex-end; padding: 2px 15px 0; }
-.batch-line span { display: block; font-size: 8px; color: #67888e; }
-.batch-line b { display: block; margin-top: 3px; font-size: 9px; font-weight: 500; color: #a8ced0; letter-spacing: 0.2px; }
-.batch-rate { font-size: 22px; font-weight: 700; color: #2fe3c8; line-height: 1; }
-.batch-rate small { font-size: 9px; color: #6f9498; margin-left: 2px; }
+.batch-line span { display: block; font-size: 9.5px; color: #7d9fa5; }
+.batch-line b { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 500; color: #b3d6d8; letter-spacing: 0.2px; }
+.batch-rate { font-size: 24px; font-weight: 700; color: #2fe3c8; line-height: 1; }
+.batch-rate small { font-size: 10px; color: #7d9fa5; margin-left: 2px; }
 .quality-bar { height: 4px; margin: 9px 15px 0; border-radius: 4px; background: rgba(67, 112, 118, 0.2); overflow: hidden; }
 .quality-bar i { display: block; height: 100%; background: linear-gradient(90deg, rgba(47,227,200,0.3), #2fe3c8); border-radius: 4px; box-shadow: 0 0 10px rgba(47,227,200,0.35); }
-.quality-meta { display: flex; justify-content: space-between; padding: 5px 15px 0; font-size: 8px; color: #5f8188; }
-.quality-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 12px; margin: 9px 15px 12px; padding-top: 8px; border-top: 1px solid rgba(56,119,129,0.18); }
-.quality-grid div { display: flex; align-items: baseline; gap: 4px; font-size: 8px; color: #688a90; }
+.quality-meta { display: flex; justify-content: space-between; gap: 8px; padding: 5px 15px 0; font-size: 9px; color: #7d9fa5; }
+.quality-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin: 9px 15px 12px; padding-top: 8px; border-top: 1px solid rgba(56,119,129,0.18); }
+.quality-grid div { display: flex; align-items: baseline; gap: 4px; font-size: 10px; color: #83a4aa; }
 .quality-grid span { flex: 1; }
-.quality-grid b { color: #d2ebec; font-size: 12px; font-weight: 600; }
-.quality-grid small { color: #5f8188; font-size: 8px; }
+.quality-grid b { color: #d8eff0; font-size: 13px; font-weight: 600; }
+.quality-grid small { color: #7d9fa5; font-size: 9px; }
 .amber { color: #fbbf24 !important; }
 .red { color: #f87171 !important; }
 
@@ -941,10 +1167,10 @@ onBeforeUnmount(() => {
 .layer-switch button {
   border: 0;
   background: transparent;
-  color: #789ba0;
+  color: #8fb0b5;
   border-radius: 5px;
   padding: 5px 9px;
-  font-size: 9px;
+  font-size: 10.5px;
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -1000,8 +1226,8 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 .map-badge div { text-align: left; }
-.map-badge span { display: block; font-size: 8px; color: #6c8f95; }
-.map-badge b { display: block; font-size: 14px; color: #e8fffc; font-family: "Cascadia Code", Consolas, monospace; }
+.map-badge span { display: block; font-size: 9.5px; color: #7d9fa5; }
+.map-badge b { display: block; font-size: 16px; color: #e8fffc; font-family: "Cascadia Code", Consolas, monospace; }
 .map-legend {
   position: absolute;
   left: 16px;
@@ -1013,13 +1239,13 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(56, 119, 129, 0.22);
   border-radius: 7px;
   background: rgba(5, 23, 32, 0.74);
-  font-size: 8px;
-  color: #8aabb0;
+  font-size: 9.5px;
+  color: #9ab8bd;
   backdrop-filter: blur(8px);
 }
 .map-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .map-legend i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-.map-legend em { margin-left: 5px; font-style: normal; color: #5f8086; }
+.map-legend em { margin-left: 5px; font-style: normal; color: #7d9fa5; }
 .legend-gradient { width: 58px !important; height: 5px !important; border-radius: 4px !important; }
 .legend-gradient.density { background: linear-gradient(90deg, #0b2731, #0f9e96, #5eead4); }
 .legend-gradient.event { background: linear-gradient(90deg, #0b2731, #d99a2b, #ef4444); }
@@ -1027,8 +1253,8 @@ onBeforeUnmount(() => {
   position: absolute;
   right: 16px;
   bottom: 15px;
-  font-size: 8px;
-  color: #597b81;
+  font-size: 9.5px;
+  color: #789ba1;
   pointer-events: none;
 }
 .map-warning {
@@ -1044,7 +1270,7 @@ onBeforeUnmount(() => {
   padding: 5px 11px;
   background: rgba(94, 66, 18, 0.45);
   color: #f3cd7a;
-  font-size: 8px;
+  font-size: 10px;
   cursor: pointer;
   backdrop-filter: blur(6px);
 }
@@ -1066,14 +1292,14 @@ onBeforeUnmount(() => {
 .insp-level {
   padding: 3px 6px;
   border-radius: 5px;
-  font-size: 8px;
+  font-size: 9.5px;
   font-weight: 700;
   flex-shrink: 0;
 }
 .insp-level.region { color: #2fe3c8; background: rgba(47, 227, 200, 0.12); }
 .insp-title { flex: 1; min-width: 0; }
-.insp-title b { display: block; font-size: 12px; color: #efffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.insp-title span { display: block; margin-top: 3px; font-size: 8px; color: #7e9fa4; }
+.insp-title b { display: block; font-size: 13px; color: #efffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insp-title span { display: block; margin-top: 3px; font-size: 9.5px; color: #8fb0b5; }
 .insp-close {
   width: 20px;
   height: 20px;
@@ -1089,25 +1315,25 @@ onBeforeUnmount(() => {
 .insp-risk { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .insp-risk > strong { font-size: 30px; line-height: 1; letter-spacing: -1px; }
 .insp-risk > div { flex: 1; }
-.insp-risk span { font-size: 8px; color: #6d8f95; }
+.insp-risk span { font-size: 9.5px; color: #8fb0b5; }
 .insp-bar { height: 4px; margin-top: 6px; background: rgba(68,116,122,0.2); border-radius: 3px; overflow: hidden; }
 .insp-bar i { display: block; height: 100%; border-radius: 3px; }
 .insp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; margin-top: 11px; padding-top: 9px; border-top: 1px solid rgba(56,119,129,0.2); }
-.insp-grid div { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; font-size: 8px; color: #6c8e94; }
-.insp-grid b { font-size: 10px; font-weight: 500; color: #cbe6e8; }
+.insp-grid div { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; font-size: 9.5px; color: #83a4aa; }
+.insp-grid b { font-size: 11px; font-weight: 500; color: #d4ecee; }
 .insp-grid b.hot { color: #fbbf24; }
 .insp-actions { display: flex; gap: 6px; margin-top: 10px; }
 .insp-actions button {
   flex: 1;
-  height: 28px;
+  height: 29px;
   border-radius: 6px;
-  font-size: 9px;
+  font-size: 10.5px;
   cursor: pointer;
 }
 .insp-primary { border: 1px solid rgba(47, 227, 200, 0.35); background: rgba(47, 227, 200, 0.12); color: #6ff0e1; }
 .insp-ghost { border: 1px solid rgba(56,119,129,0.28); background: transparent; color: #8aa9ad; }
 .region-enterprises { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(56,119,129,0.2); }
-.region-sub { margin-bottom: 3px; font-size: 8px; color: #6d8f95; }
+.region-sub { margin-bottom: 3px; font-size: 9.5px; color: #83a4aa; }
 .region-enterprises button {
   width: 100%;
   display: flex;
@@ -1116,15 +1342,15 @@ onBeforeUnmount(() => {
   padding: 4px 2px;
   border: 0;
   background: transparent;
-  color: #b6d7d9;
-  font-size: 9px;
+  color: #c4e0e2;
+  font-size: 10px;
   text-align: left;
   cursor: pointer;
 }
 .region-enterprises button:hover { color: #6ff0e1; }
 .region-enterprises i { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
 .region-enterprises span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.region-enterprises b { color: #d8f3f3; font-size: 9px; }
+.region-enterprises b { color: #d8f3f3; font-size: 10px; }
 
 .center-bottom { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; height: 180px; }
 .trend-panel, .rule-panel { height: 180px; display: flex; flex-direction: column; }
@@ -1169,13 +1395,13 @@ onBeforeUnmount(() => {
 .event-priority.p2 { background: rgba(251, 191, 36, 0.12); color: #fcd34d; }
 .event-priority.p3 { background: rgba(96, 165, 250, 0.12); color: #93c5fd; }
 .event-main { flex: 1; min-width: 0; }
-.event-main b { display: block; font-size: 9.5px; font-weight: 500; color: #cfe8ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.event-main span { display: block; margin-top: 3px; font-size: 8px; color: #66888e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.event-main b { display: block; font-size: 11px; font-weight: 500; color: #d4ecee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.event-main span { display: block; margin-top: 3px; font-size: 9.5px; color: #789ba1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .event-side { text-align: right; flex-shrink: 0; }
-.event-side em { display: block; font-style: normal; font-size: 8px; color: #6cc8bc; }
+.event-side em { display: block; font-style: normal; font-size: 9.5px; color: #6cc8bc; }
 .event-side em.s-feedback { color: #93c5fd; }
 .event-side em.s-closed { color: #789ba0; }
-.event-side span { display: block; margin-top: 3px; font-size: 7px; color: #5f7f85; }
+.event-side span { display: block; margin-top: 3px; font-size: 8.5px; color: #6d8f95; }
 
 .ai-panel { flex: 0.95; min-height: 172px; }
 .ai-rings { display: flex; justify-content: center; gap: 32px; padding-top: 2px; }
@@ -1235,10 +1461,10 @@ onBeforeUnmount(() => {
 .task-state.dispatched { background: rgba(251,191,36,0.09); color: #f5cd72; }
 .task-state.feedback { background: rgba(96,165,250,0.1); color: #93c5fd; }
 .task-main { flex: 1; min-width: 0; }
-.task-main b { display: block; font-size: 9px; font-weight: 500; color: #c9e2e4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task-main span { display: block; margin-top: 2px; font-size: 7.5px; color: #62838a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task-overdue { color: #f87171; font-size: 8px; }
-.task-urge { color: #6b8c91; font-size: 7px; }
+.task-main b { display: block; font-size: 10.5px; font-weight: 500; color: #d4ecee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-main span { display: block; margin-top: 2px; font-size: 9px; color: #789ba1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-overdue { color: #f87171; font-size: 9.5px; flex-shrink: 0; }
+.task-urge { color: #7d9fa5; font-size: 9px; flex-shrink: 0; }
 
 .ops-strip {
   flex: 0 0 auto;
@@ -1280,8 +1506,8 @@ onBeforeUnmount(() => {
   margin-top: 8px;
   padding-top: 6px;
   border-top: 1px solid rgba(56, 119, 129, 0.2);
-  font-size: 8px;
-  color: #557a80;
+  font-size: 9.5px;
+  color: #6f949a;
   flex-wrap: wrap;
 }
 .screen-footer span { display: inline-flex; align-items: center; gap: 6px; }
@@ -1313,38 +1539,61 @@ onBeforeUnmount(() => {
 @keyframes inspector-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (max-width: 1540px) {
-  .screen-body { grid-template-columns: 1fr; }
+  .screen-body { grid-template-columns: 254px minmax(0, 1fr) 288px; gap: 10px; }
   .screen-brand { min-width: 340px; }
   .screen-brand h1 { font-size: 20px; }
   .screen-meta { gap: 10px; }
   .screen-clock { font-size: 19px; }
-  .kpi { padding: 11px 10px; gap: 8px; }
+  .kpi { padding: 10px 11px; gap: 8px; }
   .kpi-icon { width: 32px; height: 32px; font-size: 15px; }
   .kpi-value { font-size: 23px; }
   .map-inspector { width: 252px; }
+  .rank-top b,
+  .watch-main b { font-size: 11px; }
 }
 
 @media (max-width: 1320px) {
-  .screen-body { grid-template-columns: 1fr; }
+  .screen-body { grid-template-columns: 228px minmax(0, 1fr) 258px; gap: 9px; }
   .screen-brand { min-width: 300px; }
   .screen-brand h1 { font-size: 18px; }
   .screen-date { display: none; }
   .kpi-grid { gap: 7px; }
   .kpi-hint { display: none; }
+  .kpi-value { font-size: 22px; }
   .map-badge { gap: 10px; }
   .map-scale { display: none; }
+  .panel-title h2 { font-size: 12.5px; }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1180px) {
   .bigscreen { height: auto; min-height: calc(100vh - 68px); overflow: visible; padding: 12px; }
   .screen-body { grid-template-columns: 1fr; }
-  .screen-col { display: flex; overflow: visible; }
-  .center-col { display: flex; }
-  .map-panel { min-height: 420px; }
+  .center-col { order: 1; }
+  .left-col { order: 2; }
+  .right-col { order: 3; }
+  .screen-col { overflow: visible; }
+  .side-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .side-col .panel { min-height: 240px; }
+  .rank-panel,
+  .watch-panel,
+  .event-panel,
+  .task-panel { flex: 0 0 auto; }
+  .map-panel { min-height: 440px; }
   .kpi-grid { grid-template-columns: repeat(3, 1fr); }
   .screen-top { flex-wrap: wrap; }
   .screen-meta { order: 3; width: 100%; justify-content: flex-start; }
   .screen-footer { display: none; }
+}
+
+@media (max-width: 760px) {
+  .side-col { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi-hint { display: block; }
+  .screen-brand { min-width: 0; }
+  .screen-brand h1 { font-size: 18px; }
+  .ticker-owner { display: none; }
+  .map-badge { left: 12px; top: 12px; gap: 10px; padding: 7px 10px; }
+  .map-inspector { width: calc(100% - 24px); right: 12px; }
 }
 
 @media (max-height: 820px) and (min-width: 1101px) {
