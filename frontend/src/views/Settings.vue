@@ -9,6 +9,19 @@
       <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon> 刷新</el-button>
     </header>
 
+    <div class="guide-bar">
+      <div class="guide-main">
+        <span class="guide-kicker">配置顺序建议</span>
+        <b>{{ canManage ? '先核对角色权限，再调整功能开关' : '当前角色只能查看配置，无法修改' }}</b>
+        <p>权限和开关保存后立即生效，无需重启服务；数据存储页可查看权限与开关的落库位置。</p>
+      </div>
+      <div class="guide-actions">
+        <el-button :type="tab === 'rbac' ? 'primary' : 'default'" @click="tab = 'rbac'">角色权限</el-button>
+        <el-button :type="tab === 'features' ? 'primary' : 'default'" @click="tab = 'features'">功能开关</el-button>
+        <el-button :type="tab === 'storage' ? 'primary' : 'default'" @click="tab = 'storage'">数据存储</el-button>
+      </div>
+    </div>
+
     <el-skeleton v-if="loading && !roles.length" :rows="8" animated />
 
     <el-tabs v-else v-model="tab" v-reveal class="settings-tabs">

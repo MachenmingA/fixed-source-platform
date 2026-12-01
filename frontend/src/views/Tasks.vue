@@ -14,6 +14,18 @@
       </div>
     </div>
 
+    <div class="guide-bar">
+      <div class="guide-main">
+        <span class="guide-kicker">下一步建议</span>
+        <b>{{ taskGuide.title }}</b>
+        <p>{{ taskGuide.desc }}</p>
+      </div>
+      <div class="guide-actions">
+        <el-button type="primary" @click="applyTaskGuide">{{ taskGuide.action }}</el-button>
+        <span class="guide-note">闭环率 {{ closureRate }}% · 超时 {{ stats.overdue }} 件</span>
+      </div>
+    </div>
+
     <div class="task-flow">
       <div class="flow-head">
         <div>
@@ -356,6 +368,57 @@ const flowSteps = computed(() => [
 
 const taskCount = computed(() => tasks.value.length)
 const closureRate = computed(() => taskCount.value ? Math.round(stats.value.closed * 100 / taskCount.value) : 0)
+
+const taskGuide = computed(() => {
+  if (stats.value.overdue) {
+    return {
+      title: `先督办 ${stats.value.overdue} 件已超时任务`,
+      desc: '超时任务优先于普通待办；进入执行中列表后可逐条督办，必要时联系现场人员确认进度。',
+      action: '查看执行中任务'
+    }
+  }
+  if (stats.value.pending) {
+    return {
+      title: `有 ${stats.value.pending} 件任务等待下发`,
+      desc: '这些任务已完成研判但尚未推送现场，建议先完成下发，避免现场核查滞后。',
+      action: '筛选待下发'
+    }
+  }
+  if (stats.value.feedback) {
+    return {
+      title: `有 ${stats.value.feedback} 件现场反馈等待审核`,
+      desc: '核对现场照片、处置结果与回执信息，确认无误后关闭任务并回写企业画像。',
+      action: '筛选待审核'
+    }
+  }
+  if (stats.value.open) {
+    return {
+      title: `${stats.value.open} 件任务正在现场执行`,
+      desc: '如需了解进度，可按任务号搜索或打开任务详情查看时间线与移动端回执。',
+      action: '查看执行中任务'
+    }
+  }
+  return {
+    title: '当前没有需要推进的任务',
+    desc: '可以查看已闭环任务的处置记录，或从事件工作台继续研判新的异常事件。',
+    action: '查看全部任务'
+  }
+})
+
+function applyTaskGuide() {
+  if (stats.value.overdue) {
+    filters.status = 'IN_PROGRESS'
+  } else if (stats.value.pending) {
+    filters.status = 'PENDING_DISPATCH'
+  } else if (stats.value.feedback) {
+    filters.status = 'FEEDBACK'
+  } else if (stats.value.open) {
+    filters.status = 'IN_PROGRESS'
+  } else {
+    filters.status = ''
+  }
+  load()
+}
 const closureRingStyle = computed(() => ({
   background: `conic-gradient(#22a98e ${closureRate.value}%, #eaf2f4 ${closureRate.value}% 100%)`
 }))

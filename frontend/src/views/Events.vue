@@ -16,6 +16,18 @@
       </div>
     </div>
 
+    <div class="guide-bar">
+      <div class="guide-main">
+        <span class="guide-kicker">下一步建议</span>
+        <b>{{ eventGuide.title }}</b>
+        <p>{{ eventGuide.desc }}</p>
+      </div>
+      <div class="guide-actions">
+        <el-button type="primary" @click="focusGuide">{{ eventGuide.action }}</el-button>
+        <span class="guide-note">{{ pendingCount }} 件待复核 · {{ p1PendingCount }} 件 P1</span>
+      </div>
+    </div>
+
     <div class="page-kpis">
       <div v-for="stat in eventStats" :key="stat.label" class="page-kpi" :class="`tone-${stat.tone}`">
         <span class="page-kpi-icon"><el-icon><component :is="stat.icon" /></el-icon></span>
@@ -314,6 +326,45 @@ const eventStats = computed(() => [
   { label: '待复核', value: events.value.filter((item) => item.status === 'PENDING').length, unit: '件', hint: '等待人工研判', icon: Clock, tone: 'amber' },
   { label: '已闭环', value: events.value.filter((item) => item.status === 'CLOSED').length, unit: '件', hint: '事件流程结束', icon: CircleCheck, tone: 'green' }
 ])
+
+const pendingCount = computed(() => events.value.filter((item) => item.status === 'PENDING').length)
+const p1PendingCount = computed(() => events.value.filter((item) => item.status === 'PENDING' && item.priority === 'P1').length)
+
+const eventGuide = computed(() => {
+  if (p1PendingCount.value) {
+    return {
+      title: `先研判 ${p1PendingCount.value} 件 P1 紧急事件`,
+      desc: 'P1 事件已按紧急度置顶，先打开证据链与 AI 依据，再决定下发核查或关闭。',
+      action: '筛选 P1 待复核'
+    }
+  }
+  if (pendingCount.value) {
+    return {
+      title: `还有 ${pendingCount.value} 件事件等待人工复核`,
+      desc: '按优先级从上往下处理，打开详情即可查看证据链、AI 建议和关联线索。',
+      action: '筛选待复核'
+    }
+  }
+  return {
+    title: '当前没有待复核事件',
+    desc: '可以按企业、状态或优先级检索历史事件，或从左侧导航进入任务与报告继续处理。',
+    action: '查看全部事件'
+  }
+})
+
+function focusGuide() {
+  if (p1PendingCount.value) {
+    filters.status = 'PENDING'
+    filters.priority = 'P1'
+  } else if (pendingCount.value) {
+    filters.status = 'PENDING'
+    filters.priority = ''
+  } else {
+    filters.status = ''
+    filters.priority = ''
+  }
+  load()
+}
 const drawer = ref(false)
 const detail = ref(null)
 const filters = reactive({

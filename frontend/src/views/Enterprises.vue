@@ -13,6 +13,18 @@
       </div>
     </div>
 
+    <div class="guide-bar">
+      <div class="guide-main">
+        <span class="guide-kicker">下一步建议</span>
+        <b>{{ enterpriseGuide.title }}</b>
+        <p>{{ enterpriseGuide.desc }}</p>
+      </div>
+      <div class="guide-actions">
+        <el-button type="primary" @click="applyEnterpriseGuide">{{ enterpriseGuide.action }}</el-button>
+        <span class="guide-note">{{ list.length }} 家企业 · {{ highRiskCount }} 家高风险</span>
+      </div>
+    </div>
+
     <div class="card card-pad" style="margin-bottom:18px">
       <div class="filter-bar" style="margin-bottom:0">
         <el-input v-model="filters.keyword" placeholder="搜索企业名称 / 行业 / 信用代码" clearable
@@ -145,6 +157,33 @@ function syncContactColumn() {
 }
 
 const highRiskCount = computed(() => list.value.filter((x) => ['C', 'D'].includes(x.riskLevel)).length)
+
+const enterpriseGuide = computed(() => {
+  if (filters.riskLevel === 'C,D') {
+    return {
+      title: `正在查看 ${highRiskCount.value} 家高风险企业`,
+      desc: '点击任意一行进入企业画像，查看风险因子、关联事件和排口监测点。',
+      action: '返回全部企业'
+    }
+  }
+  if (highRiskCount.value) {
+    return {
+      title: `先核查 ${highRiskCount.value} 家 C / D 级高风险企业`,
+      desc: '高风险企业优先查看画像与未闭环事件；点击行即可进入详情，也可直接编辑台账字段。',
+      action: '筛选高风险企业'
+    }
+  }
+  return {
+    title: '台账已就绪，可按区域或风险等级筛查',
+    desc: '搜索企业后点击任意一行进入画像；新增或编辑台账需要维护权限。',
+    action: '查看全部企业'
+  }
+})
+
+function applyEnterpriseGuide() {
+  filters.riskLevel = filters.riskLevel === 'C,D' ? '' : 'C,D'
+  load()
+}
 
 function avatarColor(level) {
   const map = {
