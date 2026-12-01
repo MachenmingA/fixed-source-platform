@@ -75,7 +75,7 @@
               <div class="avatar">{{ auth.user?.name?.slice(0, 1) || 'U' }}</div>
               <div class="user-meta">
                 <b>{{ auth.user?.name || '未登录' }}</b>
-                <span>{{ auth.user?.roleLabel || '—' }}</span>
+                <span v-if="auth.user?.roleLabel && auth.user.roleLabel !== auth.user.name">{{ auth.user.roleLabel }}</span>
               </div>
               <el-icon class="arrow"><ArrowDown /></el-icon>
             </div>
@@ -209,13 +209,17 @@ function onCommand(command) {
 }
 
 .sidebar {
-  width: 232px;
-  min-width: 232px;
+  width: 236px;
+  min-width: 236px;
   min-height: 100vh;
   padding: 20px 12px 16px;
-  color: var(--ink-2);
-  background: #fff;
-  border-right: 1px solid var(--line);
+  color: #bcd8d8;
+  background:
+    radial-gradient(380px 260px at 0% 0%, rgba(47, 227, 200, 0.16), transparent 62%),
+    radial-gradient(320px 300px at 100% 100%, rgba(59, 115, 166, 0.18), transparent 64%),
+    linear-gradient(180deg, #072830 0%, #0c3a42 52%, #082c34 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04), 10px 0 34px rgba(8, 36, 43, 0.08);
   display: flex;
   flex-direction: column;
   position: sticky;
@@ -239,32 +243,32 @@ function onCommand(command) {
 }
 
 .brand-mark {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  border-radius: 10px;
-  background: var(--teal);
-  color: #fff;
-  font-size: 19px;
-  font-weight: 700;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 11px;
+  background: linear-gradient(140deg, #5df3dc, #16a596 58%, #0b7d72);
+  color: #04251f;
+  font-size: 20px;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(22, 135, 121, 0.18);
+  box-shadow: 0 6px 18px rgba(47, 227, 200, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .brand-name {
-  color: var(--ink);
+  color: #f1fffd;
   font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.4px;
 }
 
 .brand-sub {
   margin-top: 3px;
   font-size: 8px;
   letter-spacing: 0.7px;
-  color: var(--muted-2);
+  color: rgba(150, 193, 194, 0.72);
 }
 
 .sidebar-toggle {
@@ -273,17 +277,18 @@ function onCommand(command) {
   flex: 0 0 28px;
   display: grid;
   place-items: center;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #93b4b6;
   cursor: pointer;
+  transition: all 0.18s ease;
 }
 
 .sidebar-toggle:hover {
-  border-color: var(--line);
-  background: #f4f7f7;
-  color: var(--teal-dark);
+  border-color: rgba(47, 227, 200, 0.3);
+  background: rgba(47, 227, 200, 0.1);
+  color: #6ff0e1;
 }
 
 .nav-groups {
@@ -301,11 +306,11 @@ function onCommand(command) {
 }
 
 .nav-caption {
-  margin: 7px 10px 5px;
-  color: var(--muted-2);
+  margin: 7px 10px 6px;
+  color: rgba(148, 186, 188, 0.62);
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.2px;
+  letter-spacing: 1px;
 }
 
 .nav-list {
@@ -323,52 +328,53 @@ function onCommand(command) {
   min-height: 38px;
   padding: 8px 10px;
   border: 1px solid transparent;
-  border-radius: 8px;
-  color: #52676f;
-  font-size: 12px;
+  border-radius: 9px;
+  color: #b3d0d1;
+  font-size: 12.5px;
   transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
   position: relative;
 }
 
 .nav-item .el-icon {
-  color: #788b91;
+  color: #86a9ab;
   font-size: 16px;
 }
 
 .nav-item:hover {
-  background: #f4f7f7;
-  color: var(--ink);
+  background: rgba(255, 255, 255, 0.065);
+  color: #effffe;
 }
 
 .nav-item:hover .el-icon {
-  color: var(--teal-dark);
+  color: #6ff0e1;
 }
 
 .nav-item.active {
-  color: var(--teal-dark);
-  background: var(--teal-soft);
-  border-color: #d7eae7;
+  color: #7df4e6;
+  background: linear-gradient(90deg, rgba(47, 227, 200, 0.17), rgba(47, 227, 200, 0.045));
+  border-color: rgba(47, 227, 200, 0.22);
   font-weight: 600;
+  box-shadow: inset 2px 0 0 #2fe3c8, 0 8px 20px rgba(0, 0, 0, 0.1);
 }
 
 .nav-item.active .el-icon {
-  color: var(--teal-dark);
+  color: #5df3dc;
 }
 
 .nav-badge {
   margin-left: auto;
   font-size: 10px;
-  color: var(--teal-dark);
-  background: #d7eae7;
+  color: #7df4e6;
+  background: rgba(47, 227, 200, 0.16);
   border-radius: 999px;
   padding: 2px 7px;
 }
 
 .sidebar-note {
   margin-top: auto;
-  border: 1px solid var(--line);
-  background: #f8fafa;
-  border-radius: 9px;
+  border: 1px solid rgba(164, 214, 211, 0.14);
+  background: rgba(255, 255, 255, 0.045);
+  border-radius: 10px;
   padding: 12px;
 }
 
@@ -378,7 +384,7 @@ function onCommand(command) {
   gap: 7px;
   font-size: 10px;
   letter-spacing: 1.2px;
-  color: var(--teal-dark);
+  color: #6ff0e1;
   font-weight: 600;
 }
 
@@ -386,28 +392,31 @@ function onCommand(command) {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #32916e;
-  box-shadow: 0 0 0 3px #e1efe8;
+  background: #2fe3c8;
+  box-shadow: 0 0 0 3px rgba(47, 227, 200, 0.16), 0 0 10px rgba(47, 227, 200, 0.55);
 }
 
 .note-text {
   margin-top: 9px;
   font-size: 11px;
   line-height: 1.7;
-  color: var(--muted);
+  color: #9dbfc1;
 }
 
 .note-foot {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--line);
-  color: var(--muted-2);
+  border-top: 1px solid rgba(164, 214, 211, 0.12);
+  color: rgba(148, 186, 188, 0.62);
   font-size: 10px;
 }
 
 .workspace {
   flex: 1;
   min-width: 0;
+  background:
+    radial-gradient(900px 420px at 100% -10%, rgba(22, 135, 121, 0.06), transparent 62%),
+    radial-gradient(700px 380px at 0% 100%, rgba(59, 115, 166, 0.045), transparent 60%);
 }
 
 .topbar {
@@ -417,8 +426,10 @@ function onCommand(command) {
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  background: rgba(255, 255, 255, 0.97);
-  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(16px) saturate(1.15);
+  border-bottom: 1px solid rgba(223, 232, 232, 0.85);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -431,14 +442,14 @@ function onCommand(command) {
   right: 0;
   bottom: -1px;
   height: 1px;
-  background: var(--line-soft);
+  background: linear-gradient(90deg, rgba(22, 135, 121, 0.25), rgba(22, 135, 121, 0.04) 45%, transparent);
 }
 
 .crumb {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 650;
   color: var(--ink);
 }
@@ -446,9 +457,10 @@ function onCommand(command) {
 .crumb::before {
   content: "";
   width: 4px;
-  height: 15px;
+  height: 16px;
   border-radius: 3px;
-  background: var(--teal);
+  background: linear-gradient(180deg, #2fe3c8, #168779);
+  box-shadow: 0 0 8px rgba(22, 135, 121, 0.3);
 }
 
 .top-sub {
@@ -466,14 +478,17 @@ function onCommand(command) {
 .today {
   font-size: 12px;
   color: var(--muted);
-  padding-right: 4px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(247, 250, 250, 0.9);
 }
 
 .icon-btn {
   border: 1px solid var(--line);
   color: var(--muted);
   background: #fff;
-  box-shadow: none;
+  box-shadow: 0 2px 8px rgba(24, 50, 59, 0.04);
 }
 
 .icon-btn:hover {
@@ -487,28 +502,31 @@ function onCommand(command) {
   align-items: center;
   gap: 9px;
   padding: 5px 9px 5px 5px;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .user-chip:hover {
-  background: #f4f7f7;
-  border-color: var(--line);
+  background: #fff;
+  border-color: #c3dbd8;
+  box-shadow: 0 6px 16px rgba(24, 50, 59, 0.07);
 }
 
 .avatar {
   width: 33px;
   height: 33px;
-  border-radius: 10px;
-  background: var(--navy);
+  border-radius: 50%;
+  background: linear-gradient(140deg, #2b4f59, #152f39);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .user-meta {
