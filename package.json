@@ -1,0 +1,19 @@
+{
+  "name": "fixed-source-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "node server.js",
+    "build": "npm run build --workspace=fixed-source-platform-frontend",
+    "start": "node server.js",
+    "lint": "node --check server.js && node --check server/store.js && node --check server/routes.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1"
+  }
+}
