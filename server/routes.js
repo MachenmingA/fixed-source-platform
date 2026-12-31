@@ -53,6 +53,7 @@ const PERMISSION_RULES = [
   ['GET', /^\/api\/events(\/.*)?$/, 'event:view'],
   ['POST', /^\/api\/events\/[^/]+\/split$/, 'event:review'],
   ['POST', /^\/api\/events\/merge$/, 'event:review'],
+  ['POST', /^\/api\/events\/batch-action$/, 'event:assess'],
   ['POST', /^\/api\/events\/[^/]+\/report$/, 'report:generate'],
   ['GET', /^\/api\/clues(\/.*)?$/, 'event:view'],
   ['POST', /^\/api\/clues\/[^/]+\/confirm$/, 'event:review'],
@@ -61,6 +62,7 @@ const PERMISSION_RULES = [
 
   ['GET', /^\/api\/inspection-tasks(\/.*)?$/, 'task:view'],
   ['POST', /^\/api\/inspection-tasks$/, 'task:manage'],
+  ['POST', /^\/api\/inspection-tasks\/batch-urge$/, 'task:manage'],
   ['POST', /^\/api\/inspection-tasks\/[^/]+\/(dispatch|urge|close)$/, 'task:manage'],
   ['POST', /^\/api\/inspection-tasks\/[^/]+\/feedback$/, 'task:feedback'],
 
@@ -70,9 +72,15 @@ const PERMISSION_RULES = [
   ['GET', /^\/api\/data-quality(\/.*)?$/, 'quality:view'],
   ['GET', /^\/api\/rules$/, 'rule:view'],
   ['PUT', /^\/api\/rules\/.+$/, 'rule:manage'],
+  ['GET', /^\/api\/regulations(\/.*)?$/, 'rule:view'],
+  ['POST', /^\/api\/regulations$/, 'rule:manage'],
+  ['PUT', /^\/api\/regulations\/.+$/, 'rule:manage'],
+  ['DELETE', /^\/api\/regulations\/.+$/, 'rule:manage'],
   ['GET', /^\/api\/backtests(\/.*)?$/, 'backtest:view'],
   ['POST', /^\/api\/backtests$/, 'backtest:run'],
   ['GET', /^\/api\/test-data(\/.*)?$/, 'testdata:view'],
+  ['GET', /^\/api\/simulator(\/.*)?$/, 'testdata:view'],
+  ['POST', /^\/api\/simulator\/inject$/, 'backtest:run'],
 
   ['GET', /^\/api\/collect-batches(\/.*)?$/, 'collect:view'],
   ['POST', /^\/api\/collect-batches$/, 'collect:run'],
@@ -90,9 +98,10 @@ const PERMISSION_RULES = [
   ['POST', /^\/api\/files$/, 'file:upload'],
   ['GET', /^\/api\/jev\/evaluation$/, 'jev:evaluate'],
   ['POST', /^\/api\/jev\/evaluation\/apply$/, 'jev:tune'],
-  ['GET', /^\/api\/settings$/, 'permission:view'],
+  ['GET', /^\/api\/settings(\/snapshot)?$/, 'permission:view'],
   ['PUT', /^\/api\/settings(\/.*)?$/, 'permission:manage'],
-  ['POST', /^\/api\/settings\/reset$/, 'permission:manage'],
+  ['POST', /^\/api\/settings\/(reset|reset-demo)$/, 'permission:manage'],
+  ['GET', /^\/api\/audit-logs(\/.*)?$/, 'permission:view'],
   ['GET', /^\/api\/permissions$/, 'permission:view']
 ]
 
@@ -268,8 +277,16 @@ function settingsPayload(user) {
     permissions: PERMISSION_DEFS,
     features: { ...store.features },
     mine: user ? userPermissions(user.role) : [],
-    tables: ['app_role', 'app_permission', 'role_permission', 'app_setting'],
-    permissionManageKey: 'permission:manage'
+    tables: ['app_role', 'app_permission', 'role_permission', 'app_setting', 'data/state.json'],
+    permissionManageKey: 'permission:manage',
+    persistence: {
+      enabled: true,
+      storagePath: 'data/state.json',
+      lastSavedAt: store.lastSavedAt,
+      auditCount: store.auditLogs.length,
+      regulationCount: store.regulations.length,
+      simulationCount: store.simulations.length
+    }
   }
 }
 
@@ -289,7 +306,7 @@ export function createApiRouter() {
     }
     req.user = user
 
-    if (fullPath === '/api/auth/me') return next()
+    if (fullPath === '/api/auth/me' || fullPath === '/api/search' || fullPath === '/api/nav/badges') return next()
 
     let required = null
     for (const [method, regex, perm] of PERMISSION_RULES) {
@@ -336,6 +353,7 @@ export function createApiRouter() {
       roleLabel: account.roleLabel
     }
     store.tokens.set(token, user)
+    store.audit(user.name, 'USER_LOGIN', 'AUTH', user.username, `${user.roleLabel}（${user.username}）登录平台`)
     res.json({
       token,
       user,
@@ -743,6 +761,13 @@ export function createApiRouter() {
       .sort((a, b) => ((a.status === 'ACTIVE' ? 0 : 1) - (b.status === 'ACTIVE' ? 0 : 1)) || b.riskScore - a.riskScore || a.name.localeCompare(b.name))
       .map(enterpriseRow)
     res.json(list)
+  })
+
+  router.get('/api/enterprises/compare', (req, res) => {
+    const raw = String(req.query.ids || '')
+    const ids = raw.split(',').map(s => s.trim()).filter(Boolean)
+    if (!ids.length) return res.json([])
+    res.json(store.compareEnterprises(ids))
   })
 
   router.post('/api/enterprises', (req, res) => {
@@ -2175,6 +2200,310 @@ export function createApiRouter() {
       subscriberCode: sub.code,
       receivedAt: fmtDateTimeSec(new Date())
     })
+  })
+
+  // ---------------- Global Search & Live Nav Badges ----------------
+  router.get('/api/nav/badges', (_req, res) => {
+    const nowTs = Date.now()
+    const pendingEvents = store.events.filter(e => e.status === 'PENDING').length
+    const p1Events = store.events.filter(e => e.status === 'PENDING' && e.priority === 'P1').length
+    const overdueTasks = store.tasks.filter(t => t.status !== 'CLOSED' && t.dueTs < nowTs).length
+    const openQuality = store.dqIssues.filter(q => q.status === 'OPEN').length
+    const failedOutbox = store.outbox.filter(o => o.status === 'FAILED').length
+    res.json({
+      pendingEvents,
+      p1Events,
+      overdueTasks,
+      openQuality,
+      failedOutbox,
+      lastSavedAt: store.lastSavedAt
+    })
+  })
+
+  router.get('/api/search', (req, res) => {
+    const q = String(req.query.q || '').trim().toLowerCase()
+    const role = req.user.role
+    const out = { enterprises: [], events: [], tasks: [], rules: [], regulations: [] }
+    if (!q) return res.json(out)
+
+    if (hasPermission(role, 'enterprise:view')) {
+      out.enterprises = store.enterprises
+        .filter(e => `${e.name} ${e.industry} ${e.region} ${e.creditCode} ${e.id}`.toLowerCase().includes(q))
+        .slice(0, 6)
+        .map(e => ({ id: e.id, title: e.name, subtitle: `${e.region} · ${e.industry} · 风险 ${e.riskScore}（${e.riskLevel}级）`, path: `/enterprises/${e.id}` }))
+    }
+    if (hasPermission(role, 'event:view')) {
+      out.events = store.listEvents()
+        .filter(ev => `${ev.eventNo} ${ev.title} ${ev.enterpriseName} ${ev.pollutantName}`.toLowerCase().includes(q))
+        .slice(0, 6)
+        .map(ev => ({ id: ev.id, title: ev.title, subtitle: `${ev.eventNo} · ${ev.enterpriseName} · ${ev.priority}`, path: `/events/${ev.id}` }))
+    }
+    if (hasPermission(role, 'task:view')) {
+      const entMap = Object.fromEntries(store.enterprises.map(e => [e.id, e]))
+      out.tasks = store.tasks
+        .filter(t => `${t.taskNo} ${t.title} ${entMap[t.enterpriseId]?.name || ''}`.toLowerCase().includes(q))
+        .slice(0, 5)
+        .map(t => ({ id: t.id, title: t.title, subtitle: `${t.taskNo} · ${entMap[t.enterpriseId]?.name || ''} · ${t.status}`, path: `/tasks?keyword=${encodeURIComponent(t.taskNo)}` }))
+    }
+    if (hasPermission(role, 'rule:view')) {
+      out.rules = store.rules
+        .filter(r => `${r.ruleCode} ${r.name} ${r.description} ${r.legalBasis}`.toLowerCase().includes(q))
+        .slice(0, 5)
+        .map(r => ({ id: r.ruleCode, title: `${r.ruleCode} ${r.name}`, subtitle: `${r.category} · ${r.thresholdExpr}`, path: '/rules' }))
+      out.regulations = store.regulations
+        .filter(r => `${r.law} ${r.clause} ${r.title} ${r.text}`.toLowerCase().includes(q))
+        .slice(0, 5)
+        .map(r => ({ id: r.id, title: `${r.law} ${r.clause}`, subtitle: r.title, path: `/regulations?keyword=${encodeURIComponent(r.clause || r.law)}` }))
+    }
+    res.json(out)
+  })
+
+  // ---------------- Batch Event & Task Operations ----------------
+  router.post('/api/events/batch-action', async (req, res) => {
+    const action = String(req.body?.action || '').trim()
+    const eventIds = [...new Set((req.body?.eventIds || []).map(Number))].filter(Boolean)
+    if (!eventIds.length) return res.status(400).json({ message: '请至少选择一个事件' })
+
+    if ((action === 'confirm' || action === 'revoke') && !hasPermission(req.user.role, 'event:review')) {
+      return res.status(403).json({ message: '当前角色无权批量确认或撤销事件' })
+    }
+
+    let processedEvents = 0
+    let processedClues = 0
+    const touchedDates = new Set()
+
+    for (const eid of eventIds) {
+      const ev = store.events.find(e => e.id === eid)
+      if (!ev) continue
+      const clues = store.clues.filter(c => c.eventId === eid)
+      touchedDates.add(ev.startTime.slice(0, 10))
+      if (action === 'ai-assess') {
+        for (const c of clues) {
+          await store.assessClueAsync(c.id)
+          processedClues++
+        }
+      } else if (action === 'confirm') {
+        for (const c of clues) {
+          if (c.status === 'PENDING') {
+            c.status = 'CONFIRMED'
+            processedClues++
+          }
+        }
+      } else if (action === 'revoke') {
+        for (const c of clues) {
+          if (c.status === 'PENDING') {
+            c.status = 'REVOKED'
+            processedClues++
+          }
+        }
+      } else {
+        return res.status(400).json({ message: '不支持的批量操作类型' })
+      }
+      processedEvents++
+    }
+
+    for (const d of touchedDates) store.rebuildEventsForDate(d)
+    store.rebuildRiskForAll(fmtDate(new Date()))
+    store.audit(req.user.name, `BATCH_${action.toUpperCase()}`, 'EVENT', eventIds.join(','),
+      `批量执行 ${action}：涉及 ${processedEvents} 个事件、${processedClues} 条线索`)
+    res.json({ action, processedEvents, processedClues })
+  })
+
+  router.post('/api/inspection-tasks/batch-urge', (req, res) => {
+    if (!hasAnyRole(req.user, 'reviewer')) return res.status(403).json({ message: '当前角色无权执行批量督办' })
+    const nowTs = Date.now()
+    const targetIds = Array.isArray(req.body?.taskIds) && req.body.taskIds.length
+      ? new Set(req.body.taskIds.map(Number))
+      : null
+    let urged = 0
+    for (const t of store.tasks) {
+      if (t.status === 'CLOSED' || t.status === 'FEEDBACK' || t.status === 'PENDING_DISPATCH') continue
+      const match = targetIds ? targetIds.has(t.id) : t.dueTs < nowTs
+      if (match) {
+        t.urgeCount = (t.urgeCount || 0) + 1
+        urged++
+      }
+    }
+    if (urged > 0) {
+      store.audit(req.user.name, 'BATCH_URGE_TASKS', 'TASK', `count:${urged}`, `批量催办 ${urged} 件超时/在办核查任务`)
+    }
+    res.json({ urged })
+  })
+
+  // ---------------- Dynamic Regulations Knowledge Base ----------------
+  router.get('/api/regulations', (req, res) => {
+    const kw = String(req.query.keyword || '').trim().toLowerCase()
+    const pollutant = String(req.query.pollutant || '').trim()
+    const ruleCode = String(req.query.ruleCode || '').trim()
+    const category = String(req.query.category || '').trim()
+
+    // Count live AI citation frequency per regulation ID
+    const citeCounts = new Map()
+    for (const ai of store.aiAssessments.values()) {
+      for (const c of ai.citations || []) {
+        citeCounts.set(c.id, (citeCounts.get(c.id) || 0) + 1)
+      }
+    }
+
+    const list = store.regulations
+      .filter(r => {
+        if (kw && !`${r.id} ${r.law} ${r.clause} ${r.title} ${r.text}`.toLowerCase().includes(kw)) return false
+        if (pollutant && !(r.pollutants || []).includes(pollutant)) return false
+        if (ruleCode && !(r.ruleCodes || []).includes(ruleCode)) return false
+        if (category && r.category !== category) return false
+        return true
+      })
+      .map(r => ({
+        ...r,
+        citationCount: citeCounts.get(r.id) || 0
+      }))
+
+    res.json({
+      items: list,
+      total: store.regulations.length,
+      customCount: store.regulations.filter(r => r.custom).length,
+      pollutants: POLLUTANTS,
+      rules: store.rules.map(r => ({ ruleCode: r.ruleCode, name: r.name }))
+    })
+  })
+
+  router.post('/api/regulations', (req, res) => {
+    const body = req.body || {}
+    const law = String(body.law || '').trim()
+    const clause = String(body.clause || '').trim()
+    const title = String(body.title || '').trim()
+    const text = String(body.text || '').trim()
+    if (!law || !clause || !title || !text) {
+      return res.status(400).json({ message: '法规/标准名称、条款号、标题与正文不能为空' })
+    }
+    const id = `CUSTOM-${Date.now().toString(36).toUpperCase()}`
+    const item = {
+      id,
+      law,
+      clause,
+      title,
+      effectiveDate: String(body.effectiveDate || fmtDate(new Date())).trim(),
+      ruleCodes: Array.isArray(body.ruleCodes) && body.ruleCodes.length ? body.ruleCodes : ['R001'],
+      pollutants: Array.isArray(body.pollutants) && body.pollutants.length ? body.pollutants : ['SO2', 'NOX', 'PM', 'COD', 'NH3N', 'VOC'],
+      text,
+      category: body.category || (/^(HJ|GB|DB)/.test(law) || law.includes('标准') ? '技术标准与限值' : '法律法规与管理办法'),
+      custom: true,
+      sortNo: store.regulations.length + 1
+    }
+    store.regulations.unshift(item)
+    store.audit(req.user.name, 'CREATE_REGULATION', 'REGULATION', id, `新增法规/标准条款：${law} ${clause}`)
+    res.json(item)
+  })
+
+  router.put('/api/regulations/:id', (req, res) => {
+    const item = store.regulations.find(r => r.id === req.params.id)
+    if (!item) return res.status(404).json({ message: '法规条款不存在' })
+    const body = req.body || {}
+    if (body.law !== undefined) item.law = String(body.law).trim()
+    if (body.clause !== undefined) item.clause = String(body.clause).trim()
+    if (body.title !== undefined) item.title = String(body.title).trim()
+    if (body.text !== undefined) item.text = String(body.text).trim()
+    if (body.effectiveDate !== undefined) item.effectiveDate = String(body.effectiveDate).trim()
+    if (body.category !== undefined) item.category = String(body.category).trim()
+    if (Array.isArray(body.ruleCodes)) item.ruleCodes = body.ruleCodes
+    if (Array.isArray(body.pollutants)) item.pollutants = body.pollutants
+    store.audit(req.user.name, 'UPDATE_REGULATION', 'REGULATION', item.id, `更新法规条款：${item.law} ${item.clause}`)
+    res.json(item)
+  })
+
+  router.delete('/api/regulations/:id', (req, res) => {
+    const idx = store.regulations.findIndex(r => r.id === req.params.id)
+    if (idx < 0) return res.status(404).json({ message: '法规条款不存在' })
+    const item = store.regulations[idx]
+    if (!item.custom) return res.status(400).json({ message: '系统内置国标/法规条款不可删除，仅支持编辑或删除自定义条款' })
+    store.regulations.splice(idx, 1)
+    store.audit(req.user.name, 'DELETE_REGULATION', 'REGULATION', item.id, `删除自定义条款：${item.law} ${item.clause}`)
+    res.json({ deleted: true, id: item.id })
+  })
+
+  // ---------------- Real-time Anomaly Simulator ----------------
+  router.get('/api/simulator/overview', (_req, res) => {
+    res.json({
+      today: fmtDate(new Date()),
+      presets: store.getSimulatorPresets(),
+      history: store.simulations,
+      enterprises: store.enterprises.map(e => ({
+        id: e.id,
+        name: e.name,
+        region: e.region,
+        industry: e.industry,
+        riskScore: e.riskScore,
+        riskLevel: e.riskLevel,
+        points: store.points
+          .filter(p => p.enterpriseId === e.id)
+          .map(p => ({ id: p.id, pointName: p.pointName, pointType: p.pointType, pollutants: p.pollutants }))
+      })),
+      pollutants: POLLUTANTS
+    })
+  })
+
+  router.post('/api/simulator/inject', async (req, res) => {
+    try {
+      const result = await store.injectSimulation(req.body || {}, req.user.name)
+      res.json(result)
+    } catch (err) {
+      res.status(400).json({ message: err.message || '异常仿真注入失败' })
+    }
+  })
+
+  // ---------------- Audit Logs & System Snapshot ----------------
+  router.get('/api/audit-logs', (req, res) => {
+    const kw = String(req.query.keyword || '').trim().toLowerCase()
+    const targetType = String(req.query.targetType || '').trim()
+    const operator = String(req.query.operator || '').trim()
+    const limit = Math.min(300, Math.max(10, Number(req.query.limit) || 120))
+
+    const filtered = store.auditLogs.filter(log => {
+      if (targetType && log.targetType !== targetType) return false
+      if (operator && log.operator !== operator) return false
+      if (kw && !`${log.action} ${log.targetType} ${log.targetId} ${log.operator} ${log.detail}`.toLowerCase().includes(kw)) return false
+      return true
+    })
+
+    const byTypeMap = new Map()
+    const operators = new Set()
+    for (const log of store.auditLogs) {
+      byTypeMap.set(log.targetType, (byTypeMap.get(log.targetType) || 0) + 1)
+      if (log.operator) operators.add(log.operator)
+    }
+
+    const today = fmtDate(new Date())
+    const dailyMap = new Map()
+    for (let i = 6; i >= 0; i--) {
+      const d = addDays(today, -i)
+      dailyMap.set(d, { date: d, count: 0 })
+    }
+    for (const log of store.auditLogs) {
+      const d = (log.createdAt || '').slice(0, 10)
+      if (dailyMap.has(d)) dailyMap.get(d).count++
+    }
+
+    res.json({
+      items: filtered.slice(0, limit),
+      total: filtered.length,
+      allTotal: store.auditLogs.length,
+      byType: [...byTypeMap.entries()].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count),
+      operators: [...operators],
+      dailyTrend: [...dailyMap.values()],
+      lastSavedAt: store.lastSavedAt
+    })
+  })
+
+  router.get('/api/settings/snapshot', (_req, res) => {
+    const snap = store.exportSnapshot()
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
+    res.setHeader('Content-Disposition', `attachment; filename="fixed-source-snapshot-${fmtDate(new Date())}.json"`)
+    res.send(JSON.stringify(snap, null, 2))
+  })
+
+  router.post('/api/settings/reset-demo', (req, res) => {
+    store.resetDemoData(req.user.name)
+    res.json(settingsPayload(req.user))
   })
 
   // ---------------- File Upload ----------------

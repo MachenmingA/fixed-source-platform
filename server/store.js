@@ -428,8 +428,10 @@ export class PlatformStore {
     this.enterprises = []
     this.points = []
     this.rules = []
+    this.regulations = []
     this.dataSources = []
     this.monitoringByKey = new Map() // `${enterpriseId}|${pointId}|${pollutantCode}` -> Map<dateStr, Array<row>>
+    this.customMonitoringOverrides = {} // `${enterpriseId}|${pointId}|${pollutantCode}|${dateStr}` -> Array<row>
     this.clues = []
     this.events = []
     this.aiAssessments = new Map() // clueId -> assessment obj
@@ -443,6 +445,7 @@ export class PlatformStore {
     this.reports = []
     this.riskSnapshots = new Map() // enterpriseId -> Array<snapshot>
     this.auditLogs = []
+    this.simulations = []
 
     this.catalogs = []
     this.subscribers = []
@@ -450,7 +453,174 @@ export class PlatformStore {
     this.dataDispatches = []
     this.dataReceipts = []
 
-    this.seed()
+    this.persistDir = path.join(ROOT, 'data')
+    this.persistPath = path.join(this.persistDir, 'state.json')
+    this._persistTimer = null
+    this._hydrating = false
+    this.lastSavedAt = null
+
+    this.loadOrSeed()
+  }
+
+  loadOrSeed() {
+    this._hydrating = true
+    try {
+      this.seed()
+      if (fs.existsSync(this.persistPath)) {
+        const raw = fs.readFileSync(this.persistPath, 'utf8')
+        const snap = JSON.parse(raw)
+        if (snap && snap.schemaVersion === 2 && Array.isArray(snap.enterprises) && snap.enterprises.length) {
+          this.roles = snap.roles || defaultRolePermissions()
+          this.features = snap.features || { jevAssist: true, jevAutoRoute: true }
+          this.jevThreshold = typeof snap.jevThreshold === 'number' ? snap.jevThreshold : 0.8
+          this.seq = { ...this.seq, ...(snap.seq || {}) }
+          this.enterprises = snap.enterprises
+          this.points = snap.points || this.points
+          this.rules = snap.rules || this.rules
+          this.regulations = Array.isArray(snap.regulations) && snap.regulations.length ? snap.regulations : this.regulations
+          this.dataSources = snap.dataSources || this.dataSources
+          this.clues = snap.clues || []
+          this.events = snap.events || []
+          this.aiAssessments = new Map((snap.aiAssessments || []).map(([k, v]) => [Number(k), v]))
+          this.tasks = snap.tasks || []
+          this.feedbacks = new Map(snap.feedbacks || [])
+          this.outbox = snap.outbox || []
+          this.batches = snap.batches || []
+          this.dqIssues = snap.dqIssues || []
+          this.labels = snap.labels || []
+          this.backtests = snap.backtests || []
+          this.reports = snap.reports || []
+          this.riskSnapshots = new Map(snap.riskSnapshots || [])
+          this.auditLogs = snap.auditLogs || []
+          this.simulations = snap.simulations || []
+          this.catalogs = snap.catalogs || this.catalogs
+          this.subscribers = snap.subscribers || this.subscribers
+          this.packages = snap.packages || []
+          this.dataDispatches = snap.dataDispatches || []
+          this.dataReceipts = snap.dataReceipts || []
+          this.customMonitoringOverrides = snap.customMonitoringOverrides || {}
+          this.lastSavedAt = snap.savedAt || null
+
+          // Replay simulated/custom monitoring overrides onto the base 30-day matrix
+          for (const [compoundKey, rows] of Object.entries(this.customMonitoringOverrides)) {
+            const parts = compoundKey.split('|')
+            if (parts.length !== 4) continue
+            const baseKey = `${parts[0]}|${parts[1]}|${parts[2]}`
+            const dateStr = parts[3]
+            let byDate = this.monitoringByKey.get(baseKey)
+            if (!byDate) {
+              byDate = new Map()
+              this.monitoringByKey.set(baseKey, byDate)
+            }
+            byDate.set(dateStr, rows)
+          }
+        }
+      }
+    } catch {
+      // Fallback cleanly to freshly seeded state if snapshot is corrupt
+    } finally {
+      this._hydrating = false
+    }
+  }
+
+  exportSnapshot() {
+    return {
+      schemaVersion: 2,
+      savedAt: fmtDateTimeSec(new Date()),
+      roles: this.roles,
+      features: this.features,
+      jevThreshold: this.jevThreshold,
+      seq: this.seq,
+      enterprises: this.enterprises,
+      points: this.points,
+      rules: this.rules,
+      regulations: this.regulations,
+      dataSources: this.dataSources,
+      clues: this.clues,
+      events: this.events,
+      aiAssessments: [...this.aiAssessments.entries()],
+      tasks: this.tasks,
+      feedbacks: [...this.feedbacks.entries()],
+      outbox: this.outbox,
+      batches: this.batches,
+      dqIssues: this.dqIssues,
+      labels: this.labels,
+      backtests: this.backtests,
+      reports: this.reports,
+      riskSnapshots: [...this.riskSnapshots.entries()],
+      auditLogs: this.auditLogs,
+      simulations: this.simulations,
+      catalogs: this.catalogs,
+      subscribers: this.subscribers,
+      packages: this.packages,
+      dataDispatches: this.dataDispatches,
+      dataReceipts: this.dataReceipts,
+      customMonitoringOverrides: this.customMonitoringOverrides
+    }
+  }
+
+  saveSnapshotNow() {
+    if (this._hydrating) return
+    try {
+      fs.mkdirSync(this.persistDir, { recursive: true })
+      const snap = this.exportSnapshot()
+      const tmpPath = `${this.persistPath}.tmp`
+      fs.writeFileSync(tmpPath, JSON.stringify(snap), 'utf8')
+      fs.renameSync(tmpPath, this.persistPath)
+      this.lastSavedAt = snap.savedAt
+    } catch {
+      // Non-fatal in read-only environments
+    }
+  }
+
+  schedulePersist() {
+    if (this._hydrating) return
+    if (this._persistTimer) clearTimeout(this._persistTimer)
+    this._persistTimer = setTimeout(() => {
+      this._persistTimer = null
+      this.saveSnapshotNow()
+    }, 250)
+  }
+
+  resetDemoData(operator = '系统管理员') {
+    this._hydrating = true
+    try {
+      this.roles = defaultRolePermissions()
+      this.features = { jevAssist: true, jevAutoRoute: true }
+      this.jevThreshold = 0.8
+      Object.keys(this.seq).forEach(k => { this.seq[k] = 1 })
+      this.enterprises = []
+      this.points = []
+      this.rules = []
+      this.regulations = []
+      this.dataSources = []
+      this.monitoringByKey = new Map()
+      this.customMonitoringOverrides = {}
+      this.clues = []
+      this.events = []
+      this.aiAssessments = new Map()
+      this.tasks = []
+      this.feedbacks = new Map()
+      this.outbox = []
+      this.batches = []
+      this.dqIssues = []
+      this.labels = []
+      this.backtests = []
+      this.reports = []
+      this.riskSnapshots = new Map()
+      this.auditLogs = []
+      this.simulations = []
+      this.catalogs = []
+      this.subscribers = []
+      this.packages = []
+      this.dataDispatches = []
+      this.dataReceipts = []
+      this.seed()
+    } finally {
+      this._hydrating = false
+    }
+    this.audit(operator, 'RESET_DEMO_DATA', 'SYSTEM', 'all', '恢复默认演示数据集并重建 30 天监测与事件基线')
+    this.saveSnapshotNow()
   }
 
   seed() {
@@ -479,6 +649,14 @@ export class PlatformStore {
       confidenceBase: r.confidenceBase,
       dataDeps: r.dataDeps,
       sortNo: r.sortNo
+    }))
+
+    // 1b. Dynamic Regulations Knowledge Base
+    this.regulations = REGULATIONS.map((r, idx) => ({
+      ...r,
+      custom: false,
+      category: /^(HJ|GB|DB)/.test(String(r.law || '').trim()) || String(r.law || '').includes('标准') ? '技术标准与限值' : '法律法规与管理办法',
+      sortNo: idx + 1
     }))
 
     // 2. Enterprises & Points
@@ -1043,7 +1221,8 @@ export class PlatformStore {
 
   // ---------------- AI / JEV Assessment ----------------
   selectCitations(ruleCode, pollutantCode) {
-    const candidates = REGULATIONS.filter(r =>
+    const source = this.regulations.length ? this.regulations : REGULATIONS
+    const candidates = source.filter(r =>
       Array.isArray(r.ruleCodes) && r.ruleCodes.includes(ruleCode) &&
       Array.isArray(r.pollutants) && r.pollutants.includes(pollutantCode)
     )
@@ -2010,6 +2189,378 @@ export class PlatformStore {
     }
   }
 
+  // ---------------- Real-time Anomaly Simulator ----------------
+  getSimulatorPresets() {
+    return [
+      {
+        id: 'exceed-burst',
+        name: '连续超标排放（R001）',
+        desc: '连续 4 小时实测浓度达国标限值 1.6 倍，验证高危超标事件聚合与风险飙升',
+        anomalyType: 'EXCEED',
+        enterpriseId: 'E001',
+        pointId: 'P001-1',
+        pollutantCode: 'NOX',
+        startHour: 9,
+        durationHours: 4,
+        multiplier: 1.6,
+        severity: 'HIGH'
+      },
+      {
+        id: 'post-exceed-drop',
+        name: '超标后疑似稀释骤降（R001+R007）',
+        desc: '连续 3 小时超标后下一小时浓度突降 65%，触发超标与异常骤降双线索联动',
+        anomalyType: 'POST_EXCEED_DROP',
+        enterpriseId: 'E002',
+        pointId: 'P002-1',
+        pollutantCode: 'SO2',
+        startHour: 13,
+        durationHours: 3,
+        multiplier: 1.45,
+        severity: 'HIGH'
+      },
+      {
+        id: 'constant-freeze',
+        name: '仪表读数恒值卡死（R003）',
+        desc: '连续 6 小时读数完全锁定为固定数值，排查传感器故障或人为固定输出',
+        anomalyType: 'CONSTANT',
+        enterpriseId: 'E003',
+        pointId: 'P003-1',
+        pollutantCode: 'PM',
+        startHour: 8,
+        durationHours: 6,
+        multiplier: 0.72,
+        severity: 'MEDIUM'
+      },
+      {
+        id: 'status-conflict',
+        name: '标记停运但实测非零（R005）',
+        desc: '数据状态标记为 STOPPED（停运），但排放浓度持续维持高负荷运行水平',
+        anomalyType: 'STATUS',
+        enterpriseId: 'E004',
+        pointId: 'P004-1',
+        pollutantCode: 'COD',
+        startHour: 10,
+        durationHours: 4,
+        multiplier: 0.85,
+        severity: 'HIGH'
+      },
+      {
+        id: 'missing-gap',
+        name: '排口传输断流缺失（R002）',
+        desc: '连续 6 小时监测报文缺失且无检修报备，同步触发数据质量 ERROR 与线索',
+        anomalyType: 'MISSING',
+        enterpriseId: 'E005',
+        pointId: 'P005-1',
+        pollutantCode: 'VOC',
+        startHour: 11,
+        durationHours: 6,
+        multiplier: 0,
+        severity: 'MEDIUM'
+      },
+      {
+        id: 'edge-hugging',
+        name: '长期压线贴限值运行（R009）',
+        desc: '连续 8 小时贴近排放限值 94% 极低波动运行，排查参数人为卡边控制',
+        anomalyType: 'EDGE',
+        enterpriseId: 'E006',
+        pointId: 'P006-1',
+        pollutantCode: 'NH3N',
+        startHour: 6,
+        durationHours: 8,
+        multiplier: 0.94,
+        severity: 'LOW'
+      }
+    ]
+  }
+
+  async injectSimulation(params = {}, operator = '系统管理员') {
+    const today = fmtDate(new Date())
+    const bizDate = params.bizDate && /^\d{4}-\d{2}-\d{2}$/.test(params.bizDate) ? params.bizDate : today
+    const ent = this.enterprises.find(e => e.id === params.enterpriseId) || this.enterprises[0]
+    const entPoints = this.points.filter(p => p.enterpriseId === ent.id)
+    const pt = entPoints.find(p => p.id === params.pointId) || entPoints[0]
+    if (!ent || !pt) throw new Error('企业或监测点位不存在')
+    const pollutantCode = (pt.pollutants || []).includes(params.pollutantCode)
+      ? params.pollutantCode
+      : (pt.pollutants?.[0] || 'SO2')
+    const pol = POLLUTANT_MAP[pollutantCode] || POLLUTANTS[0]
+    const anomalyType = String(params.anomalyType || 'EXCEED').toUpperCase()
+    const startHour = Math.max(0, Math.min(22, Number(params.startHour ?? 9)))
+    const duration = Math.max(1, Math.min(24 - startHour, Number(params.durationHours ?? 4)))
+    const endHour = Math.min(23, startHour + duration - 1)
+    const multiplier = Math.max(0, Math.min(4, Number(params.multiplier ?? 1.5)))
+    const runAi = params.runAi !== false
+
+    const key = `${ent.id}|${pt.id}|${pollutantCode}`
+    let byDate = this.monitoringByKey.get(key)
+    if (!byDate) {
+      byDate = new Map()
+      this.monitoringByKey.set(key, byDate)
+    }
+    const existingRows = [...(byDate.get(bizDate) || [])].sort((a, b) => a.hour - b.hour)
+    const existingMap = new Map(existingRows.map(r => [r.hour, r]))
+
+    const beforeRisk = { score: ent.riskScore, level: ent.riskLevel }
+    const beforeSeries = []
+    for (let h = 0; h < 24; h++) {
+      const r = existingMap.get(h)
+      beforeSeries.push({
+        hour: h,
+        time: `${bizDate} ${pad2(h)}:00`,
+        value: r ? r.measuredValue : null,
+        status: r ? r.dataStatus : 'MISSING'
+      })
+    }
+
+    // Build mutated 24-hour series
+    const targetVal = round(pol.limitValue * (multiplier || 1.45), 2)
+    const nextRows = []
+    const batchNo = `SIM-${bizDate.replace(/-/g, '')}-${Date.now().toString().slice(-4)}`
+    for (let h = 0; h < 24; h++) {
+      const base = existingMap.get(h) || {
+        enterpriseId: ent.id,
+        pointId: pt.id,
+        pollutantCode,
+        bizDate,
+        hour: h,
+        monitorTime: `${bizDate}T${pad2(h)}:00:00`,
+        time: `${bizDate} ${pad2(h)}:00`,
+        measuredValue: round(pol.limitValue * 0.52),
+        convertedValue: round(pol.limitValue * 0.55),
+        flowValue: pt.pointType === '废水' ? 145 : 3600,
+        dataStatus: 'NORMAL',
+        batchNo
+      }
+      const inRange = h >= startHour && h <= endHour
+      if (inRange && anomalyType === 'MISSING') {
+        continue
+      }
+      const row = { ...base, batchNo }
+      if (inRange) {
+        if (anomalyType === 'EXCEED' || anomalyType === 'POST_EXCEED_DROP') {
+          row.measuredValue = round(targetVal * (0.96 + ((h % 3) * 0.04)), 2)
+          row.convertedValue = round(row.measuredValue * 1.05, 2)
+          row.dataStatus = 'NORMAL'
+        } else if (anomalyType === 'CONSTANT') {
+          row.measuredValue = round(pol.limitValue * (multiplier || 0.72), 2)
+          row.convertedValue = round(row.measuredValue * 1.05, 2)
+          row.dataStatus = 'NORMAL'
+        } else if (anomalyType === 'STATUS') {
+          row.measuredValue = round(pol.limitValue * (multiplier || 0.85), 2)
+          row.convertedValue = round(row.measuredValue * 1.05, 2)
+          row.dataStatus = 'STOPPED'
+        } else if (anomalyType === 'ZERO') {
+          row.measuredValue = 0
+          row.convertedValue = 0
+          row.dataStatus = 'NORMAL'
+        } else if (anomalyType === 'EDGE') {
+          row.measuredValue = round(pol.limitValue * Math.max(0.9, Math.min(0.98, multiplier || 0.94)), 2)
+          row.convertedValue = round(row.measuredValue * 1.05, 2)
+          row.dataStatus = 'NORMAL'
+        } else if (anomalyType === 'JUMP' && h === startHour) {
+          row.measuredValue = round(pol.limitValue * Math.max(1.3, multiplier || 1.8), 2)
+          row.convertedValue = round(row.measuredValue * 1.05, 2)
+        }
+      } else if (anomalyType === 'POST_EXCEED_DROP' && h === endHour + 1) {
+        row.measuredValue = round(pol.limitValue * 0.28, 2)
+        row.convertedValue = round(row.measuredValue * 1.05, 2)
+      }
+      nextRows.push(row)
+    }
+
+    byDate.set(bizDate, nextRows)
+    this.customMonitoringOverrides[`${key}|${bizDate}`] = nextRows
+    if (anomalyType === 'MISSING') {
+      this.recordQualityForDate(batchNo, bizDate)
+    }
+
+    // Create simulated clues cleanly
+    const ruleMap = Object.fromEntries(this.rules.map(r => [r.ruleCode, r]))
+    const createdClues = []
+    const makeClue = (ruleCode, sH, eH, trigVal, threshVal, sev, vals) => {
+      const rMeta = ruleMap[ruleCode] || { name: ruleCode, confidenceBase: 82 }
+      const id = this.seq.clue++
+      const clue = {
+        id,
+        clueNo: `CLSIM${bizDate.replace(/-/g, '')}${String(id).padStart(4, '0')}`,
+        enterpriseId: ent.id,
+        pointId: pt.id,
+        pollutantCode,
+        ruleCode,
+        ruleName: rMeta.name || ruleCode,
+        severity: sev,
+        startTime: `${bizDate} ${pad2(sH)}:00`,
+        endTime: `${bizDate} ${pad2(eH)}:59`,
+        triggerValue: round(trigVal, 2),
+        thresholdValue: round(threshVal, 2),
+        evidence: {
+          ruleCode,
+          ruleName: rMeta.name || ruleCode,
+          summary: `[仿真注入] ${pt.pointName} ${pol.name} ${rMeta.name}（${pad2(sH)}:00-${pad2(eH)}:59）`,
+          values: vals
+        },
+        fingerprint: `SIM|${ruleCode}|${pt.id}|${pollutantCode}|${bizDate}|${id}`,
+        status: 'PENDING',
+        source: 'SIMULATOR',
+        credibility: Math.min(96, (rMeta.confidenceBase || 82) + 4),
+        credibilityFactors: { ruleBase: rMeta.confidenceBase || 82, dataCompleteness: Math.round((nextRows.length / 24) * 100), durationHours: eH - sH + 1, source: 'SIMULATOR' },
+        aiStatus: 'NONE',
+        eventId: null,
+        batchNo,
+        createdAt: fmtDateTimeSec(new Date())
+      }
+      this.clues.push(clue)
+      createdClues.push(clue)
+    }
+
+    if (anomalyType === 'EXCEED' || anomalyType === 'POST_EXCEED_DROP') {
+      const sev = targetVal >= pol.limitValue * 1.3 ? 'HIGH' : 'MEDIUM'
+      const vals = []
+      for (let h = startHour; h <= endHour; h++) {
+        const r = nextRows.find(x => x.hour === h)
+        vals.push(`${bizDate} ${pad2(h)}:00 实测 ${r?.measuredValue ?? targetVal} ${pol.unit}（限值 ${pol.limitValue} ${pol.unit}，超标 ${round((r?.measuredValue ?? targetVal) / pol.limitValue, 2)} 倍）`)
+      }
+      makeClue('R001', startHour, endHour, targetVal, pol.limitValue, sev, vals)
+      if (anomalyType === 'POST_EXCEED_DROP' && endHour < 23) {
+        const dropVal = round(pol.limitValue * 0.28, 2)
+        const dropPct = round((1 - dropVal / targetVal) * 100, 1)
+        makeClue('R007', endHour + 1, endHour + 1, dropVal, round(pol.limitValue * 0.7), 'HIGH', [
+          `${bizDate} ${pad2(endHour)}:00 超标峰值 ${targetVal} ${pol.unit} → ${pad2(endHour + 1)}:00 骤降至 ${dropVal} ${pol.unit}（降幅 ${dropPct}%）`
+        ])
+      }
+    } else if (anomalyType === 'MISSING') {
+      makeClue('R002', startHour, endHour, duration, 3, duration >= 6 ? 'HIGH' : 'MEDIUM', [
+        `${bizDate} ${pad2(startHour)}:00-${pad2(endHour)}:00 连续缺失 ${duration} 小时数据，未见停运或检修报备`
+      ])
+    } else if (anomalyType === 'CONSTANT') {
+      const cVal = round(pol.limitValue * (multiplier || 0.72), 2)
+      makeClue('R003', startHour, endHour, cVal, duration, 'MEDIUM', [
+        `${bizDate} ${pad2(startHour)}:00-${pad2(endHour)}:00 连续 ${duration} 小时读数锁定为 ${cVal} ${pol.unit}`
+      ])
+    } else if (anomalyType === 'STATUS') {
+      const sVal = round(pol.limitValue * (multiplier || 0.85), 2)
+      makeClue('R005', startHour, endHour, sVal, 0, 'HIGH', [
+        `${bizDate} ${pad2(startHour)}:00-${pad2(endHour)}:00 标记为 STOPPED（停运），但实测值持续非零（${sVal} ${pol.unit}）`
+      ])
+    } else if (anomalyType === 'ZERO') {
+      makeClue('R008', startHour, endHour, 0, 0, 'MEDIUM', [
+        `${bizDate} ${pad2(startHour)}:00-${pad2(endHour)}:00 同步流量正常但实测浓度持续为 0 ${pol.unit}`
+      ])
+    } else if (anomalyType === 'EDGE') {
+      const eVal = round(pol.limitValue * Math.max(0.9, Math.min(0.98, multiplier || 0.94)), 2)
+      makeClue('R009', startHour, endHour, eVal, pol.limitValue, 'LOW', [
+        `${bizDate} ${pad2(startHour)}:00-${pad2(endHour)}:00 连续 ${duration} 小时贴近限值 ${round((eVal / pol.limitValue) * 100, 1)}%（${eVal}/${pol.limitValue} ${pol.unit}）`
+      ])
+    } else {
+      const jVal = round(pol.limitValue * Math.max(1.3, multiplier || 1.8), 2)
+      makeClue('R004', startHour, startHour, jVal, round(pol.limitValue * 0.5), 'MEDIUM', [
+        `${bizDate} ${pad2(startHour)}:00 实测值突跃至 ${jVal} ${pol.unit}，环比增幅超过 150%`
+      ])
+    }
+
+    this.rebuildEventsForDate(bizDate)
+    const aiResults = []
+    if (runAi) {
+      for (const c of createdClues) {
+        const res = await this.assessClueAsync(c.id)
+        aiResults.push({ clueId: c.id, ruleCode: c.ruleCode, confidence: res.confidence, jev: res.jev, citations: res.citations })
+      }
+      this.rebuildEventsForDate(bizDate)
+    }
+    this.rebuildRiskForAll(today)
+
+    const afterMap = new Map(nextRows.map(r => [r.hour, r]))
+    const afterSeries = []
+    for (let h = 0; h < 24; h++) {
+      const r = afterMap.get(h)
+      afterSeries.push({
+        hour: h,
+        time: `${bizDate} ${pad2(h)}:00`,
+        value: r ? r.measuredValue : null,
+        status: r ? r.dataStatus : 'MISSING',
+        injected: h >= startHour && h <= endHour
+      })
+    }
+
+    const eventId = createdClues[0]?.eventId
+    const affectedEvent = eventId ? this.getEventDetail(eventId)?.event || null : null
+    const afterRisk = { score: ent.riskScore, level: ent.riskLevel }
+
+    const simRecord = {
+      id: Date.now(),
+      bizDate,
+      enterpriseId: ent.id,
+      enterpriseName: ent.name,
+      pointId: pt.id,
+      pointName: pt.pointName,
+      pollutantCode,
+      pollutantName: pol.name,
+      anomalyType,
+      window: `${pad2(startHour)}:00-${pad2(endHour)}:59`,
+      clueCount: createdClues.length,
+      eventId,
+      eventNo: affectedEvent?.eventNo || null,
+      beforeRisk,
+      afterRisk,
+      operator,
+      createdAt: fmtDateTimeSec(new Date())
+    }
+    this.simulations.unshift(simRecord)
+    if (this.simulations.length > 50) this.simulations.length = 50
+
+    this.audit(operator, 'SIMULATE_ANOMALY', 'SIMULATOR', affectedEvent?.eventNo || ent.id,
+      `注入 ${ent.name} ${pt.pointName} ${pol.name} ${anomalyType}（${pad2(startHour)}:00-${pad2(endHour)}:59），生成 ${createdClues.length} 条线索`)
+
+    return {
+      record: simRecord,
+      enterprise: { id: ent.id, name: ent.name, industry: ent.industry, region: ent.region },
+      point: { id: pt.id, pointName: pt.pointName, pointType: pt.pointType },
+      pollutant: pol,
+      beforeSeries,
+      afterSeries,
+      beforeRisk,
+      afterRisk,
+      createdClues,
+      affectedEvent,
+      aiResults
+    }
+  }
+
+  compareEnterprises(ids = []) {
+    const unique = [...new Set(ids)].slice(0, 4)
+    return unique.map(id => {
+      const ent = this.enterprises.find(e => e.id === id)
+      if (!ent) return null
+      const snaps = this.riskSnapshots.get(ent.id) || []
+      const latest = snaps[snaps.length - 1] || { factors: {} }
+      const evs = this.events.filter(e => e.enterpriseId === ent.id)
+      const tasks = this.tasks.filter(t => t.enterpriseId === ent.id)
+      const closedTasks = tasks.filter(t => t.status === 'CLOSED').length
+      const points = this.points.filter(p => p.enterpriseId === ent.id)
+      return {
+        id: ent.id,
+        name: ent.name,
+        industry: ent.industry,
+        region: ent.region,
+        managementLevel: ent.managementLevel,
+        productionStatus: ent.productionStatus,
+        riskScore: ent.riskScore,
+        riskLevel: ent.riskLevel,
+        pointCount: points.length,
+        totalEvents: evs.length,
+        pendingEvents: evs.filter(e => e.status !== 'CLOSED').length,
+        highEvents: latest.factors?.highEvents ?? evs.filter(e => e.maxSeverity === 'HIGH').length,
+        mediumEvents: latest.factors?.mediumEvents ?? evs.filter(e => e.maxSeverity === 'MEDIUM').length,
+        lowEvents: latest.factors?.lowEvents ?? evs.filter(e => e.maxSeverity === 'LOW').length,
+        dataCompleteness: latest.factors?.dataCompleteness ?? 96,
+        totalTasks: tasks.length,
+        pendingTasks: tasks.filter(t => t.status !== 'CLOSED').length,
+        closureRate: tasks.length === 0 ? 100 : round((closedTasks * 100) / tasks.length, 1),
+        riskTrend: snaps.slice(-7).map(s => ({ bizDay: s.bizDay, score: s.score }))
+      }
+    }).filter(Boolean)
+  }
+
   audit(operator, action, targetType, targetId, detail) {
     this.auditLogs.unshift({
       id: this.seq.audit++,
@@ -2021,6 +2572,7 @@ export class PlatformStore {
       createdAt: fmtDateTimeSec(new Date())
     })
     if (this.auditLogs.length > 500) this.auditLogs.length = 500
+    this.schedulePersist()
   }
 }
 

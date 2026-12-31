@@ -8,23 +8,30 @@
       <div class="page-actions">
         <div class="soft-pill green">{{ events.length }} 个事件</div>
         <el-button v-if="can('event:assess')" type="primary" @click="openManual"><el-icon><CirclePlus /></el-icon> 手工新增线索</el-button>
-        <router-link to="/reports"><el-button><el-icon><Document /></el-icon> 报告库</el-button></router-link>
+        <el-button
+          v-if="can('event:assess') && selectedEvents.length"
+          type="warning"
+          plain
+          :loading="batchRunning"
+          @click="runBatchAction('ai-assess')"
+        >
+          <el-icon><MagicStick /></el-icon> 批量 AI 研判 ({{ selectedEvents.length }})
+        </el-button>
+        <el-button
+          v-if="can('event:review') && selectedEvents.length"
+          type="success"
+          plain
+          :loading="batchRunning"
+          @click="runBatchAction('confirm')"
+        >
+          <el-icon><CircleCheck /></el-icon> 批量确认 ({{ selectedEvents.length }})
+        </el-button>
         <el-button :disabled="selectedEvents.length < 2" @click="mergeSelected">
           合并选中{{ selectedEvents.length ? ` (${selectedEvents.length})` : '' }}
         </el-button>
+        <el-button @click="exportEvents"><el-icon><Download /></el-icon> 导出 CSV</el-button>
+        <router-link to="/reports"><el-button><el-icon><Document /></el-icon> 报告库</el-button></router-link>
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon> 刷新</el-button>
-      </div>
-    </div>
-
-    <div class="guide-bar">
-      <div class="guide-main">
-        <span class="guide-kicker">下一步建议</span>
-        <b>{{ eventGuide.title }}</b>
-        <p>{{ eventGuide.desc }}</p>
-      </div>
-      <div class="guide-actions">
-        <el-button type="primary" @click="focusGuide">{{ eventGuide.action }}</el-button>
-        <span class="guide-note">{{ pendingCount }} 件待复核 · {{ p1PendingCount }} 件 P1</span>
       </div>
     </div>
 
@@ -39,35 +46,58 @@
       </div>
     </div>
 
-    <div class="card card-pad" style="margin-bottom:18px">
-      <div class="filter-bar" style="margin-bottom:0">
-        <el-input v-model="filters.keyword" placeholder="搜索事件 / 企业" clearable :prefix-icon="Search" @keyup.enter="load" />
-        <el-select v-model="filters.status" placeholder="全部状态" clearable>
-          <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
-        </el-select>
-        <el-select v-model="filters.priority" placeholder="全部优先级" clearable>
-          <el-option label="P1 紧急" value="P1" />
-          <el-option label="P2 关注" value="P2" />
-          <el-option label="P3 常规" value="P3" />
-        </el-select>
-        <HelpTip text="P1/P2/P3 是事件处置排序，综合最高严重度、可信度和企业风险计算；P1 表示需要优先处置。" />
-        <el-input v-if="filters.enterpriseId" :model-value="filters.enterpriseId" disabled style="width:150px" />
-        <el-button type="primary" @click="load">查询</el-button>
-        <div class="grow"></div>
-        <span class="tiny muted">按优先级与时间排序</span>
+    <div class="card card-pad toolbar-card">
+      <div class="toolbar-top">
+        <div class="seg-tabs">
+          <button
+            v-for="tab in quickStatusTabs"
+            :key="tab.value"
+            type="button"
+            class="seg-tab"
+            :class="{ active: filters.status === tab.value }"
+            @click="filters.status = tab.value"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+        <div class="toolbar-right">
+          <button
+            type="button"
+            class="p1-toggle"
+            :class="{ active: filters.priority === 'P1' }"
+            @click="filters.priority = filters.priority === 'P1' ? '' : 'P1'"
+          >
+            仅看 P1 紧急 ({{ p1Count }})
+          </button>
+          <el-input
+            v-model="filters.keyword"
+            placeholder="实时搜索事件、企业、排口…"
+            clearable
+            :prefix-icon="Search"
+            style="width: 240px"
+          />
+          <el-select v-model="filters.priority" placeholder="优先级" clearable style="width: 112px">
+            <el-option label="P1 紧急" value="P1" />
+            <el-option label="P2 关注" value="P2" />
+            <el-option label="P3 常规" value="P3" />
+          </el-select>
+          <el-button v-if="filters.enterpriseId" plain @click="clearEnterpriseFilter">
+            清除企业筛选
+          </el-button>
+        </div>
       </div>
     </div>
 
     <div class="card">
       <el-table :data="events" v-loading="loading" style="width:100%" @row-click="onRowClick" @selection-change="onSelectionChange">
         <el-table-column type="selection" width="44" />
-        <el-table-column label="事件号" width="120">
+        <el-table-column label="事件号" width="136">
           <template #default="{ row }"><span class="event-no">{{ row.eventNo }}</span></template>
         </el-table-column>
-        <el-table-column label="事件" min-width="250">
+        <el-table-column label="事件" min-width="260">
           <template #header>
             事件
-            <HelpTip text="同一企业、排口、污染物在相邻时段的多条线索聚合结果，是研判、派单和关闭的对象。左侧 P1/P2/P3 为处置排序；右侧「严重度」只反映单条线索的规则等级。" />
+            <HelpTip text="点击任意一行即可在右侧滑出快审抽屉，原地完成研判、确认与派单，无需离开列表。" />
           </template>
           <template #default="{ row }">
             <div class="event-cell">
@@ -79,15 +109,13 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="92">
-          <template #header>状态 <HelpTip text="事件状态：待复核 → 已确认 → 已下发 → 执行中 → 已反馈 → 已关闭，与线索状态分开维护。" /></template>
+        <el-table-column label="状态" width="96">
           <template #default="{ row }"><el-tag :type="statusMeta(row.status).type" size="small">{{ statusMeta(row.status).label }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="严重度" width="80">
+        <el-table-column label="严重度" width="84">
           <template #default="{ row }"><el-tag :type="severityMeta(row.maxSeverity).type" size="small" effect="plain">{{ severityMeta(row.maxSeverity).label }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="可信度" width="136">
-          <template #header>可信度 <HelpTip text="0–100 分，由证据完整度、规则命中强度、AI 引用覆盖和历史命中综合计算，越高越值得优先核实。" /></template>
+        <el-table-column label="可信度" width="140">
           <template #default="{ row }">
             <div class="cred-bar">
               <el-progress :percentage="row.credibility || 0" :show-text="false" :stroke-width="6" :color="credColor(row.credibility)" />
@@ -95,12 +123,15 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="证据" width="76" align="center">
-          <template #default="{ row }"><span class="soft-pill">{{ row.clueCount }} 条</span></template>
+        <el-table-column label="线索" width="76" align="center">
+          <template #default="{ row }"><span class="clue-count-text">{{ row.clueCount }} 条</span></template>
         </el-table-column>
-        <el-table-column prop="startTime" label="时间" width="116" />
-        <el-table-column label="" width="76" align="right" fixed="right">
-          <template #default="{ row }"><el-button link type="primary" @click.stop="openEvent(row)">研判 <el-icon><ArrowRight /></el-icon></el-button></template>
+        <el-table-column prop="startTime" label="发生时间" width="136" />
+        <el-table-column label="操作" width="128" align="right" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click.stop="openDrawer(row)">快审</el-button>
+            <el-button link @click.stop="openEvent(row)">一案一档</el-button>
+          </template>
         </el-table-column>
       </el-table>
       <div v-if="!loading && !events.length" class="empty-block"><el-icon><Warning /></el-icon><span>没有符合条件的异常事件</span></div>
@@ -112,10 +143,15 @@
           <div class="drawer-title-row">
             <el-tag :type="priorityMeta(detail.event.priority).type" effect="dark">{{ priorityMeta(detail.event.priority).label }}</el-tag>
             <el-tag :type="statusMeta(detail.event.status).type">{{ statusMeta(detail.event.status).label }}</el-tag>
-            <span class="soft-pill">{{ detail.event.eventNo }}</span>
-            <el-button class="report-btn" size="small" type="primary" plain @click="generateReport">
-              <el-icon><Document /></el-icon> 生成核查报告
-            </el-button>
+            <span class="drawer-no">{{ detail.event.eventNo }}</span>
+            <div class="drawer-head-btns">
+              <el-button size="small" plain @click="openEvent(detail.event)">
+                全屏一案一档 <el-icon class="el-icon--right"><ArrowRight /></el-icon>
+              </el-button>
+              <el-button size="small" type="primary" plain @click="generateReport">
+                <el-icon><Document /></el-icon> 生成报告
+              </el-button>
+            </div>
           </div>
           <h2>{{ detail.event.title }}</h2>
           <p>{{ detail.event.enterpriseName }} · {{ detail.event.pointName }} · {{ detail.event.pollutantName }}</p>
@@ -309,11 +345,12 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { ArrowRight, CircleCheck, CircleClose, CirclePlus, Clock, Document, EditPen, Flag, InfoFilled, Loading, MagicStick, Refresh, Search, Warning } from '@element-plus/icons-vue'
+import { ArrowRight, CircleCheck, CircleClose, CirclePlus, Clock, Document, Download, EditPen, Flag, InfoFilled, Loading, MagicStick, Refresh, Search, Warning } from '@element-plus/icons-vue'
 import api from '../api'
 import HelpTip from '../components/HelpTip.vue'
 import JevResult from '../components/JevResult.vue'
 import { can } from '../store'
+import { downloadCsv } from '../utils/exportCsv'
 import { fmtNum, priorityMeta, severityMeta, statusMeta } from '../utils/labels'
 
 const route = useRoute()
@@ -327,42 +364,19 @@ const eventStats = computed(() => [
   { label: '已闭环', value: events.value.filter((item) => item.status === 'CLOSED').length, unit: '件', hint: '事件流程结束', icon: CircleCheck, tone: 'green' }
 ])
 
-const pendingCount = computed(() => events.value.filter((item) => item.status === 'PENDING').length)
-const p1PendingCount = computed(() => events.value.filter((item) => item.status === 'PENDING' && item.priority === 'P1').length)
+const p1Count = computed(() => events.value.filter((item) => item.priority === 'P1').length)
 
-const eventGuide = computed(() => {
-  if (p1PendingCount.value) {
-    return {
-      title: `先研判 ${p1PendingCount.value} 件 P1 紧急事件`,
-      desc: 'P1 事件已按紧急度置顶，先打开证据链与 AI 依据，再决定下发核查或关闭。',
-      action: '筛选 P1 待复核'
-    }
-  }
-  if (pendingCount.value) {
-    return {
-      title: `还有 ${pendingCount.value} 件事件等待人工复核`,
-      desc: '按优先级从上往下处理，打开详情即可查看证据链、AI 建议和关联线索。',
-      action: '筛选待复核'
-    }
-  }
-  return {
-    title: '当前没有待复核事件',
-    desc: '可以按企业、状态或优先级检索历史事件，或从左侧导航进入任务与报告继续处理。',
-    action: '查看全部事件'
-  }
-})
+const quickStatusTabs = [
+  { label: '全部', value: '' },
+  { label: '待复核', value: 'PENDING' },
+  { label: '已确认', value: 'CONFIRMED' },
+  { label: '已下发', value: 'DISPATCHED' },
+  { label: '已反馈', value: 'FEEDBACK' },
+  { label: '已关闭', value: 'CLOSED' }
+]
 
-function focusGuide() {
-  if (p1PendingCount.value) {
-    filters.status = 'PENDING'
-    filters.priority = 'P1'
-  } else if (pendingCount.value) {
-    filters.status = 'PENDING'
-    filters.priority = ''
-  } else {
-    filters.status = ''
-    filters.priority = ''
-  }
+function clearEnterpriseFilter() {
+  filters.enterpriseId = ''
   load()
 }
 const drawer = ref(false)
@@ -374,6 +388,7 @@ const filters = reactive({
   enterpriseId: String(route.query.enterpriseId || '')
 })
 const selectedEvents = ref([])
+const batchRunning = ref(false)
 const splitSelected = ref([])
 const jevRunning = ref([])
 const jevFresh = ref(null)
@@ -436,7 +451,21 @@ async function onSelectionChange(rows) {
 
 function onRowClick(row, column) {
   if (column?.type === 'selection') return
-  openEvent(row)
+  openDrawer(row)
+}
+
+async function openDrawer(row) {
+  if (!row?.id) return
+  drawer.value = true
+  detail.value = null
+  splitSelected.value = []
+  try {
+    const { data } = await api.get(`/events/${row.id}`)
+    detail.value = data
+  } catch {
+    drawer.value = false
+    ElMessage.error('加载事件详情失败')
+  }
 }
 
 function toggleSplit(id) {
@@ -468,11 +497,47 @@ async function mergeSelected() {
   await load()
 }
 
+async function runBatchAction(action) {
+  if (!selectedEvents.value.length) return
+  batchRunning.value = true
+  try {
+    const eventIds = selectedEvents.value.map((x) => x.id)
+    const { data } = await api.post('/events/batch-action', { action, eventIds })
+    const label = action === 'ai-assess' ? 'AI/JEV 研判' : '审核确认'
+    ElMessage.success(`批量${label}完成：处理 ${data.processedEvents} 个事件、${data.processedClues} 条线索`)
+    selectedEvents.value = []
+    await load()
+  } finally {
+    batchRunning.value = false
+  }
+}
+
+function exportEvents() {
+  downloadCsv(
+    `异常事件台账-${new Date().toISOString().slice(0, 10)}.csv`,
+    [
+      { label: '事件号', key: 'eventNo' },
+      { label: '优先级', key: 'priority' },
+      { label: '事件标题', key: 'title' },
+      { label: '企业名称', key: 'enterpriseName' },
+      { label: '监测点', key: 'pointName' },
+      { label: '污染物', key: 'pollutantName' },
+      { label: '状态', get: (r) => statusMeta(r.status).label },
+      { label: '最高严重度', get: (r) => severityMeta(r.maxSeverity).label },
+      { label: '可信度', key: 'credibility' },
+      { label: '线索数', key: 'clueCount' },
+      { label: '开始时间', key: 'startTime' },
+      { label: '结束时间', key: 'endTime' }
+    ],
+    events.value
+  )
+}
+
 async function generateReport() {
   if (!detail.value) return
   const { data } = await api.post(`/events/${detail.value.event.id}/report`)
   ElMessage.success(`报告 ${data.reportNo} 已生成`)
-  window.open(`/reports/${data.id}`, '_blank')
+  router.push(`/reports/${data.id}`)
 }
 
 function openEvent(row) {
@@ -620,6 +685,11 @@ async function submitManualClue() {
   }
 }
 
+let keywordTimer = null
+watch(() => filters.keyword, () => {
+  if (keywordTimer) clearTimeout(keywordTimer)
+  keywordTimer = setTimeout(load, 220)
+})
 watch(() => [filters.status, filters.priority], load)
 
 onMounted(async () => {
@@ -631,105 +701,127 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.event-no { font-family: "Cascadia Code", Consolas, monospace; font-size: 9px; color: #7d8da2; }
-.event-cell { display: flex; align-items: center; gap: 11px; }
-.priority-mark {
-  width: 36px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-  font-size: 10px; font-weight: 800; letter-spacing: 0.4px; flex-shrink: 0;
-  background: #f2f6fb; color: #7d8da2;
+.toolbar-card { margin-bottom: 14px; padding: 12px 16px; }
+.toolbar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.toolbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.p1-toggle {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.14s ease;
 }
-.priority-mark.p1 { background: #f9e9e7; color: #a73832; }
-.priority-mark.p2 { background: #faf1df; color: #8d5a0b; }
-.priority-mark.p3 { background: #eaf1f7; color: #386b99; }
-.event-title { font-size: 13px; font-weight: 700; color: var(--ink); }
-.event-sub { margin-top: 4px; font-size: 10px; color: var(--muted); }
-.cred-bar { display: flex; align-items: center; gap: 7px; }
+.p1-toggle:hover { border-color: #fca5a5; color: #b91c1c; background: #fef2f2; }
+.p1-toggle.active { border-color: #dc2626; background: #fef2f2; color: #b91c1c; font-weight: 600; }
+
+.event-no { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; color: var(--muted); }
+.event-cell { display: flex; align-items: center; gap: 10px; }
+.priority-mark {
+  width: 34px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; flex-shrink: 0;
+  background: #f1f5f9; color: #475569;
+}
+.priority-mark.p1 { background: #fef2f2; color: #b91c1c; }
+.priority-mark.p2 { background: #fffbeb; color: #b45309; }
+.priority-mark.p3 { background: #eff6ff; color: #1d4ed8; }
+.event-title { font-size: 13.5px; font-weight: 650; color: var(--ink); line-height: 1.35; }
+.event-sub { margin-top: 3px; font-size: 12px; color: var(--muted); }
+.cred-bar { display: flex; align-items: center; gap: 8px; }
 .cred-bar .el-progress { flex: 1; }
-.cred-bar span { width: 22px; font-size: 11px; color: var(--muted); text-align: right; }
-.drawer-body { padding: 6px 4px 24px; }
-.drawer-head { padding: 17px 18px; border: 1px solid var(--line); border-radius: 11px; background: #f7f9f9; color: var(--ink); }
-.drawer-title-row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
-.report-btn { margin-left: auto; background: #fff; border-color: var(--line); color: var(--ink-2); }
-.drawer-head h2 { margin: 13px 0 6px; color: var(--ink); font-size: 22px; letter-spacing: -0.3px; }
-.drawer-head p { margin: 0; font-size: 12px; color: var(--muted); }
-.drawer-meta { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); }
-.drawer-meta span { font-size: 10px; color: var(--muted); display: flex; gap: 6px; }
-.drawer-meta b { color: var(--ink); font-weight: 650; }
+.cred-bar span { width: 26px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.clue-count-text { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.drawer-body { padding: 4px 4px 24px; }
+.drawer-head { padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: #f8fafc; color: var(--ink); }
+.drawer-title-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.drawer-no { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; color: var(--muted); }
+.drawer-head-btns { margin-left: auto; display: flex; gap: 6px; }
+.drawer-head h2 { margin: 12px 0 6px; color: var(--ink); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.drawer-head p { margin: 0; font-size: 13px; color: var(--muted); }
+.drawer-meta { display: flex; flex-wrap: wrap; gap: 12px 22px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.drawer-meta span { font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; }
+.drawer-meta b { color: var(--ink); font-weight: 600; }
+
 .section { margin-top: 20px; }
-.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 11px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .section-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .split-check { margin-right: 2px; }
-.split-check :deep(.el-checkbox__label) { font-size: 10px; color: #6b7d92; }
-.section-head h3 { margin: 0; font-size: 14px; }
-.clue-card { border: 1px solid var(--line); border-radius: 15px; padding: 14px; margin-bottom: 12px; background: #fff; }
+.split-check :deep(.el-checkbox__label) { font-size: 12px; color: var(--muted); }
+.section-head h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.clue-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; background: #ffffff; }
 .clue-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .clue-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.clue-time { font-size: 10px; color: var(--muted); }
+.clue-time { font-size: 12px; color: var(--muted); }
 .clue-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.evidence-grid { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 11px; margin-top: 12px; }
-.evidence-box, .ai-box { background: #f9fcfe; border: 1px solid #eef5fa; border-radius: 12px; padding: 12px; min-width: 0; }
-.ai-box { background: #f6fdfb; }
-.ai-box.refusal { background: #fffbf5; border-color: #fde9c8; }
-.label { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 0.4px; display: flex; justify-content: space-between; gap: 8px; }
-.ai-model { font-weight: 400; color: #9aa8bb; }
-.metric-row { display: flex; gap: 13px; flex-wrap: wrap; margin-top: 9px; font-size: 10px; color: var(--muted); }
-.metric-row b { color: var(--ink); font-size: 13px; margin-left: 3px; }
-.evidence-values { margin: 9px 0 0; padding-left: 15px; font-size: 10px; line-height: 1.85; color: #5c6f84; max-height: 150px; overflow: auto; }
-.refusal-banner { margin-top: 9px; display: flex; gap: 7px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #fff3e0; color: #b45309; font-size: 10px; }
-.ai-summary { margin: 9px 0 0; font-size: 11px; line-height: 1.8; color: #496174; }
-.ai-citations { margin-top: 9px; display: flex; flex-direction: column; gap: 7px; }
-.citation { border-left: 2px solid var(--teal); padding: 4px 0 4px 9px; }
+.evidence-grid { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 12px; margin-top: 12px; }
+.evidence-box, .ai-box { background: #f8fafc; border: 1px solid var(--line-soft); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.ai-box { background: #f0fdfa; border-color: #ccfbf1; }
+.ai-box.refusal { background: #fffbeb; border-color: #fde68a; }
+.label { font-size: 12px; font-weight: 650; color: var(--ink-2); display: flex; justify-content: space-between; gap: 8px; }
+.ai-model { font-weight: 400; color: var(--muted); font-size: 12px; }
+.metric-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.metric-row b { color: var(--ink); font-size: 14px; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.evidence-values { margin: 10px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.75; color: var(--ink-2); max-height: 160px; overflow: auto; }
+.refusal-banner { margin-top: 10px; display: flex; gap: 7px; align-items: center; padding: 8px 10px; border-radius: 8px; background: #fef3c7; color: #b45309; font-size: 12.5px; }
+.ai-summary { margin: 10px 0 0; font-size: 13px; line-height: 1.75; color: var(--ink-2); }
+.ai-citations { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.citation { border-left: 2px solid var(--teal); padding: 4px 0 4px 10px; }
 .citation-head { display: flex; flex-direction: column; gap: 2px; }
-.citation-head b { font-size: 10px; color: #24465b; }
-.citation-head span { font-size: 9px; color: #8a99ad; }
-.citation p { margin: 4px 0 0; font-size: 9px; line-height: 1.7; color: #6a7d90; max-height: 62px; overflow: hidden; }
-.suggestions { margin-top: 9px; }
-.suggest-title { font-size: 10px; font-weight: 700; color: #2c5364; }
-.suggestions ul { margin: 4px 0 0; padding-left: 15px; font-size: 9px; line-height: 1.8; color: #5c7286; }
-.uncertainty { margin-top: 8px; font-size: 9px; color: #8b7d61; background: #fffaf0; border-radius: 6px; padding: 6px 8px; line-height: 1.6; }
-.ai-foot { display: flex; justify-content: space-between; margin-top: 8px; font-size: 9px; color: #8a99ad; }
-.ai-foot .red { color: #dc2626; }
-.empty-ai { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 110px; color: #9aa8bb; gap: 7px; font-size: 10px; }
-.empty-ai .el-icon { font-size: 24px; color: #b9c8d8; }
-.task-strip { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; margin-bottom: 7px; background: #fbfdff; }
-.task-strip b { font-size: 11px; color: var(--ink); display: block; }
-.task-strip span { font-size: 9px; color: var(--muted); display: block; margin-top: 3px; }
+.citation-head b { font-size: 12.5px; color: var(--ink); }
+.citation-head span { font-size: 12px; color: var(--muted); }
+.citation p { margin: 4px 0 0; font-size: 12px; line-height: 1.65; color: var(--ink-2); }
+.suggestions { margin-top: 10px; }
+.suggest-title { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+.suggestions ul { margin: 4px 0 0; padding-left: 16px; font-size: 12.5px; line-height: 1.75; color: var(--ink-2); }
+.uncertainty { margin-top: 10px; font-size: 12px; color: #92400e; background: #fffbeb; border-radius: 6px; padding: 8px 10px; line-height: 1.6; }
+.ai-foot { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.ai-foot .red { color: #dc2626; font-weight: 600; }
+.empty-ai { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 110px; color: var(--muted); gap: 8px; font-size: 13px; }
+.empty-ai .el-icon { font-size: 24px; color: #94a3b8; }
+.task-strip { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: #ffffff; }
+.task-strip b { font-size: 13px; color: var(--ink); display: block; }
+.task-strip span { font-size: 12px; color: var(--muted); display: block; margin-top: 3px; }
 .task-strip-actions { display: flex; gap: 6px; }
 .manual-badge {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 5px;
-  background: #fff7e8;
+  background: #fffbeb;
   color: #b45309;
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 .manual-tip {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: 8px;
   padding: 10px 12px;
   margin-bottom: 15px;
-  border: 1px solid #e3f2ee;
+  border: 1px solid #ccfbf1;
   border-radius: 10px;
-  background: #f2fbf9;
-  color: #4c7b74;
-  font-size: 10px;
-  line-height: 1.7;
+  background: #f0fdfa;
+  color: #115e59;
+  font-size: 12.5px;
+  line-height: 1.65;
 }
-.manual-tip .el-icon { margin-top: 2px; color: var(--teal-dark); flex-shrink: 0; }
+.manual-tip .el-icon { margin-top: 2px; color: var(--teal); flex-shrink: 0; }
 .manual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .manual-form :deep(.el-form-item) { margin-bottom: 14px; }
-.manual-form :deep(.el-form-item__label) { padding-bottom: 5px; font-size: 11px; color: #506b7f; }
+.manual-form :deep(.el-form-item__label) { padding-bottom: 5px; font-size: 13px; color: var(--ink-2); }
 .manual-empty-tip {
   margin: -4px 0 12px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #fffaf0;
-  color: #a36a26;
-  font-size: 10px;
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 12.5px;
   line-height: 1.6;
 }
 @media (max-width: 700px) {

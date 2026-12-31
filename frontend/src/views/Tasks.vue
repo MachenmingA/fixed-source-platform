@@ -10,57 +10,77 @@
           超时 {{ stats.overdue }}
           <HelpTip text="已超过 SLA 时限仍未反馈的任务数，需优先督办。" />
         </div>
+        <el-button
+          v-if="can('task:manage') && stats.overdue > 0"
+          type="warning"
+          plain
+          :loading="batchUrging"
+          @click="batchUrgeOverdue"
+        >
+          <el-icon><Bell /></el-icon> 一键催办超时 ({{ stats.overdue }})
+        </el-button>
+        <el-button @click="exportTasks"><el-icon><Download /></el-icon> 导出 CSV</el-button>
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon> 刷新</el-button>
       </div>
     </div>
 
-    <div class="guide-bar">
-      <div class="guide-main">
-        <span class="guide-kicker">下一步建议</span>
-        <b>{{ taskGuide.title }}</b>
-        <p>{{ taskGuide.desc }}</p>
-      </div>
-      <div class="guide-actions">
-        <el-button type="primary" @click="applyTaskGuide">{{ taskGuide.action }}</el-button>
-        <span class="guide-note">闭环率 {{ closureRate }}% · 超时 {{ stats.overdue }} 件</span>
-      </div>
-    </div>
-
     <div class="task-flow">
-      <div class="flow-head">
-        <div>
-          <span class="flow-kicker">FIELD CLOSURE</span>
-          <b>核查任务闭环链路</b>
-        </div>
-        <span class="flow-note">下发 → 接收 → 现场取证 → 反馈 → 审核关闭</span>
-      </div>
       <div class="flow-steps">
-        <div v-for="(step, index) in flowSteps" :key="step.label" class="flow-step" :class="`tone-${step.tone}`">
-          <span class="flow-no">{{ String(index + 1).padStart(2, '0') }}</span>
+        <button
+          v-for="(step, index) in flowSteps"
+          :key="step.label"
+          type="button"
+          class="flow-step"
+          :class="[`tone-${step.tone}`, { active: filters.status === step.filterValue && !onlyOverdue }]"
+          @click="selectFlowStep(step.filterValue)"
+        >
           <span class="flow-icon"><el-icon><component :is="step.icon" /></el-icon></span>
           <div class="flow-copy">
-            <span>{{ step.label }}<HelpTip v-if="step.tip" :text="step.tip" /></span>
+            <span>{{ step.label }}</span>
             <b>{{ step.value }}<small>件</small></b>
             <em>{{ step.hint }}</em>
           </div>
-        </div>
+          <span class="flow-no">{{ String(index + 1).padStart(2, '0') }}</span>
+        </button>
       </div>
     </div>
 
-    <div class="card card-pad" style="margin-bottom:18px">
-      <div class="filter-bar" style="margin-bottom:0">
-        <el-input v-model="filters.keyword" placeholder="搜索任务号 / 企业 / 标题" clearable :prefix-icon="Search" @keyup.enter="load" />
-        <el-select v-model="filters.status" placeholder="全部状态" clearable>
-          <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
-        </el-select>
-        <el-button type="primary" @click="load">查询</el-button>
-        <div class="grow"></div>
-        <span class="tiny muted">移动端任务由现场核查人员接收</span>
+    <div class="card card-pad toolbar-card">
+      <div class="toolbar-top">
+        <div class="seg-tabs">
+          <button
+            v-for="tab in quickStatusTabs"
+            :key="tab.value"
+            type="button"
+            class="seg-tab"
+            :class="{ active: !onlyOverdue && filters.status === tab.value }"
+            @click="selectStatusTab(tab.value)"
+          >
+            {{ tab.label }}
+          </button>
+          <button
+            type="button"
+            class="seg-tab"
+            :class="{ active: onlyOverdue }"
+            @click="toggleOverdue"
+          >
+            仅看超时 ({{ stats.overdue }})
+          </button>
+        </div>
+        <div class="toolbar-right">
+          <el-input
+            v-model="filters.keyword"
+            placeholder="实时搜索任务号 / 企业 / 标题…"
+            clearable
+            :prefix-icon="Search"
+            style="width: 250px"
+          />
+        </div>
       </div>
     </div>
 
     <div class="card">
-      <el-table :data="tasks" v-loading="loading" style="width:100%" @row-click="openDetail">
+      <el-table :data="displayedTasks" v-loading="loading" style="width:100%" @row-click="openDetail">
         <el-table-column label="任务" min-width="280">
           <template #header>
             任务
@@ -112,61 +132,25 @@
           </template>
         </el-table-column>
       </el-table>
-      <div v-if="!loading && !tasks.length" class="empty-block"><el-icon><Tickets /></el-icon><span>暂无核查任务</span></div>
+      <div v-if="!loading && !displayedTasks.length" class="empty-block"><el-icon><Tickets /></el-icon><span>暂无符合条件的核查任务</span></div>
     </div>
 
-    <div class="task-secondary">
-      <section class="card card-pad mobile-bridge-card">
-        <div class="bridge-copy">
-          <span class="bridge-kicker">FIELD EXECUTION</span>
-          <h3>现场执行端</h3>
-          <p>现场核查人员可通过移动 H5 或 Android 现场端接收任务、拍摄带时间地点水印的照片，并将处置结果回写闭环。</p>
-          <div class="bridge-stats">
-            <div><b>{{ stats.open }}</b><span>现场执行</span></div>
-            <div><b>{{ stats.feedback }}</b><span>待审核</span></div>
-            <div><b :class="{ danger: stats.overdue }">{{ stats.overdue }}</b><span>超时</span></div>
-          </div>
-          <div class="bridge-actions">
-            <el-button v-if="can('mobile:task')" type="primary" @click="openMobile"><el-icon><Iphone /></el-icon> 打开移动 H5</el-button>
-            <a class="apk-link" href="/downloads/fixed-source-mobile-debug.apk" target="_blank">下载 Android APK</a>
-          </div>
+    <div class="card card-pad closure-strip">
+      <div class="closure-strip-left">
+        <div class="closure-strip-title">
+          <b>任务闭环率 {{ closureRate }}%</b>
+          <span>已闭环 {{ stats.closed }} / 共 {{ taskCount }} 件 · 现场执行 {{ stats.open }} 件 · 待审核 {{ stats.feedback }} 件</span>
         </div>
-        <div class="phone-mock">
-          <div class="phone-screen">
-            <span class="phone-notch"></span>
-            <div class="phone-brand">净源智研 <span>现场核查</span></div>
-            <div v-for="task in tasks.slice(0, 2)" :key="task.id" class="phone-task">
-              <b>{{ task.title }}</b>
-              <span>{{ task.enterpriseName }}</span>
-              <em>{{ statusMeta(task.status).label }} · {{ task.taskNo }}</em>
-            </div>
-            <div v-if="!tasks.length" class="phone-empty">暂无任务</div>
-          </div>
-        </div>
-      </section>
-
-      <section class="card card-pad closure-overview">
-        <div class="card-head">
-          <h3 class="card-title"><span class="dot"></span> 任务闭环质量</h3>
-          <span class="soft-pill green">{{ stats.closed }} 件已关闭</span>
-        </div>
-        <div class="closure-main">
-          <div class="closure-ring" :style="closureRingStyle">
-            <div>
-              <strong>{{ closureRate }}<small>%</small></strong>
-              <span>闭环率 <HelpTip text="已关闭任务 / 全部任务；超时任务应优先督办，现场反馈后及时审核关闭。" /></span>
-            </div>
-          </div>
-          <div class="closure-stats">
-            <div v-for="step in flowSteps" :key="step.label">
-              <span>{{ step.label }}</span>
-              <b>{{ step.value }}</b>
-              <i><em :style="{ width: `${taskCount ? Math.round(step.value * 100 / taskCount) : 0}%` }"></em></i>
-            </div>
-          </div>
-        </div>
-        <p class="closure-note">闭环率按“已关闭任务 / 全部任务”计算；超时任务应优先督办，现场反馈后需及时审核关闭。</p>
-      </section>
+        <el-progress :percentage="closureRate" :show-text="false" :stroke-width="6" color="#0f766e" style="max-width: 360px; margin-top: 8px" />
+      </div>
+      <div class="closure-strip-actions">
+        <el-button v-if="can('mobile:task')" type="primary" plain @click="openMobile">
+          <el-icon><Iphone /></el-icon> 移动 H5 核查端
+        </el-button>
+        <a class="apk-btn" href="/downloads/fixed-source-mobile-debug.apk" download>
+          <el-icon><Download /></el-icon> 下载 Android APK
+        </a>
+      </div>
     </div>
 
     <el-drawer v-model="detailVisible" size="640px" :with-header="false" destroy-on-close>
@@ -316,18 +300,20 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowRight, ChatLineRound, CircleCheck, Iphone, Refresh, Search, Tickets, Upload, VideoPlay } from '@element-plus/icons-vue'
+import { ArrowRight, Bell, ChatLineRound, CircleCheck, Download, Iphone, Refresh, Search, Tickets, Upload, VideoPlay } from '@element-plus/icons-vue'
 import api from '../api'
 import HelpTip from '../components/HelpTip.vue'
 import { auth, can } from '../store'
+import { downloadCsv } from '../utils/exportCsv'
 import { severityMeta, statusMeta } from '../utils/labels'
 
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
+const batchUrging = ref(false)
 const tasks = ref([])
 const detailVisible = ref(false)
 const detailLoading = ref(false)
@@ -351,6 +337,16 @@ const statusOptions = [
   { label: '已关闭', value: 'CLOSED' }
 ]
 
+const onlyOverdue = ref(false)
+
+const quickStatusTabs = [
+  { label: '全部', value: '' },
+  { label: '待下发', value: 'PENDING_DISPATCH' },
+  { label: '现场执行', value: 'DISPATCHED,IN_PROGRESS' },
+  { label: '待审核反馈', value: 'FEEDBACK' },
+  { label: '已关闭', value: 'CLOSED' }
+]
+
 const stats = computed(() => ({
   pending: tasks.value.filter((x) => x.status === 'PENDING_DISPATCH').length,
   open: tasks.value.filter((x) => ['DISPATCHED', 'IN_PROGRESS'].includes(x.status)).length,
@@ -359,69 +355,39 @@ const stats = computed(() => ({
   overdue: tasks.value.filter((x) => x.slaStatus === 'OVERDUE').length
 }))
 
+const displayedTasks = computed(() =>
+  onlyOverdue.value ? tasks.value.filter((x) => x.slaStatus === 'OVERDUE') : tasks.value
+)
+
 const flowSteps = computed(() => [
-  { label: '待下发', value: stats.value.pending, hint: '已完成研判，等待派单', icon: Tickets, tone: 'amber', tip: '已研判确认、尚未推送移动端；下发后进入现场执行。' },
-  { label: '现场执行', value: stats.value.open, hint: '已下发 / 现场接收', icon: VideoPlay, tone: 'blue' },
-  { label: '待审核反馈', value: stats.value.feedback, hint: '现场已回传，等待关闭', icon: ChatLineRound, tone: 'green', tip: '现场已回传、等待审核关闭；超过 SLA 未回传的计入待回执。' },
-  { label: '已闭环', value: stats.value.closed, hint: '审核关闭并回写画像', icon: CircleCheck, tone: 'navy' }
+  { label: '待下发', filterValue: 'PENDING_DISPATCH', value: stats.value.pending, hint: '已研判，等待派单', icon: Tickets, tone: 'amber' },
+  { label: '现场执行', filterValue: 'DISPATCHED,IN_PROGRESS', value: stats.value.open, hint: '已下发 / 现场取证', icon: VideoPlay, tone: 'blue' },
+  { label: '待审核反馈', filterValue: 'FEEDBACK', value: stats.value.feedback, hint: '现场已回传，待关闭', icon: ChatLineRound, tone: 'green' },
+  { label: '已闭环', filterValue: 'CLOSED', value: stats.value.closed, hint: '审核关闭并回写画像', icon: CircleCheck, tone: 'navy' }
 ])
+
+function selectFlowStep(value) {
+  onlyOverdue.value = false
+  filters.status = filters.status === value ? '' : value
+  load()
+}
+
+function selectStatusTab(value) {
+  onlyOverdue.value = false
+  filters.status = value
+  load()
+}
+
+function toggleOverdue() {
+  onlyOverdue.value = !onlyOverdue.value
+  if (onlyOverdue.value && filters.status) {
+    filters.status = ''
+    load()
+  }
+}
 
 const taskCount = computed(() => tasks.value.length)
 const closureRate = computed(() => taskCount.value ? Math.round(stats.value.closed * 100 / taskCount.value) : 0)
-
-const taskGuide = computed(() => {
-  if (stats.value.overdue) {
-    return {
-      title: `先督办 ${stats.value.overdue} 件已超时任务`,
-      desc: '超时任务优先于普通待办；进入执行中列表后可逐条督办，必要时联系现场人员确认进度。',
-      action: '查看执行中任务'
-    }
-  }
-  if (stats.value.pending) {
-    return {
-      title: `有 ${stats.value.pending} 件任务等待下发`,
-      desc: '这些任务已完成研判但尚未推送现场，建议先完成下发，避免现场核查滞后。',
-      action: '筛选待下发'
-    }
-  }
-  if (stats.value.feedback) {
-    return {
-      title: `有 ${stats.value.feedback} 件现场反馈等待审核`,
-      desc: '核对现场照片、处置结果与回执信息，确认无误后关闭任务并回写企业画像。',
-      action: '筛选待审核'
-    }
-  }
-  if (stats.value.open) {
-    return {
-      title: `${stats.value.open} 件任务正在现场执行`,
-      desc: '如需了解进度，可按任务号搜索或打开任务详情查看时间线与移动端回执。',
-      action: '查看执行中任务'
-    }
-  }
-  return {
-    title: '当前没有需要推进的任务',
-    desc: '可以查看已闭环任务的处置记录，或从事件工作台继续研判新的异常事件。',
-    action: '查看全部任务'
-  }
-})
-
-function applyTaskGuide() {
-  if (stats.value.overdue) {
-    filters.status = 'IN_PROGRESS'
-  } else if (stats.value.pending) {
-    filters.status = 'PENDING_DISPATCH'
-  } else if (stats.value.feedback) {
-    filters.status = 'FEEDBACK'
-  } else if (stats.value.open) {
-    filters.status = 'IN_PROGRESS'
-  } else {
-    filters.status = ''
-  }
-  load()
-}
-const closureRingStyle = computed(() => ({
-  background: `conic-gradient(#22a98e ${closureRate.value}%, #eaf2f4 ${closureRate.value}% 100%)`
-}))
 
 const detailTimeline = computed(() => {
   const task = detail.value
@@ -488,7 +454,38 @@ async function refreshDetail() {
 }
 
 function openMobile() {
-  window.open('/m/tasks', '_blank')
+  router.push('/m/tasks')
+}
+
+async function batchUrgeOverdue() {
+  batchUrging.value = true
+  try {
+    const { data } = await api.post('/inspection-tasks/batch-urge', {})
+    ElMessage.success(`已向 ${data.urged || 0} 件超时在办任务发送督办提醒`)
+    await load()
+  } finally {
+    batchUrging.value = false
+  }
+}
+
+function exportTasks() {
+  downloadCsv(
+    `核查任务台账-${new Date().toISOString().slice(0, 10)}.csv`,
+    [
+      { label: '任务号', key: 'taskNo' },
+      { label: '任务标题', key: 'title' },
+      { label: '企业名称', key: 'enterpriseName' },
+      { label: '状态', get: (r) => statusMeta(r.status).label },
+      { label: '执行人', key: 'assignee' },
+      { label: '截止时间', key: 'dueAt' },
+      { label: 'SLA状态', key: 'slaStatus' },
+      { label: '督办次数', key: 'urgeCount' },
+      { label: '下发时间', key: 'dispatchedAt' },
+      { label: '反馈时间', key: 'feedbackAt' },
+      { label: '关闭时间', key: 'closedAt' }
+    ],
+    tasks.value
+  )
 }
 
 function statusClass(status) {
@@ -569,6 +566,12 @@ async function closeTask(row) {
   await refreshDetail()
 }
 
+let keywordTimer = null
+watch(() => filters.keyword, () => {
+  if (keywordTimer) clearTimeout(keywordTimer)
+  keywordTimer = setTimeout(load, 220)
+})
+
 onMounted(async () => {
   await load()
   const taskNo = String(route.query.taskNo || '')
@@ -580,217 +583,137 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.task-cell { display: flex; align-items: center; gap: 11px; }
-.task-icon { width: 36px; height: 36px; border-radius: 9px; background: #eaf1f7; color: #3b73a6; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.task-icon.green { background: #e8f3f1; color: #28795d; }
-.task-icon.amber { background: #faf1df; color: #8d5a0b; }
-.task-icon.gray { background: #f0f4f4; color: #73878e; }
-.task-title { font-size: 12px; font-weight: 700; color: var(--ink); }
-.task-sub { margin-top: 4px; font-size: 10px; color: var(--muted); }
-.due { font-size: 11px; color: var(--ink-2); display: flex; flex-direction: column; gap: 2px; }
-.due.overdue { color: #a73832; font-weight: 650; }
-.due span { font-size: 9px; color: #a73832; }
-.urge { font-size: 12px; color: var(--muted); }
-.feedback-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 16px; padding: 12px; background: #f7f9f9; border: 1px solid var(--line); border-radius: 9px; }
-.feedback-title { font-size: 13px; font-weight: 700; }
-.feedback-sub { margin-top: 4px; font-size: 10px; color: var(--muted); }
-.uploaded { margin-top: 5px; font-size: 10px; color: var(--teal-dark); word-break: break-all; }
+.toolbar-card { margin-bottom: 14px; padding: 12px 16px; }
+.toolbar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.toolbar-right { display: flex; align-items: center; gap: 8px; }
 
-.task-flow {
-  position: relative;
-  margin-bottom: 16px;
-  padding: 15px 17px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: #fff;
-  box-shadow: var(--shadow);
-}
-.flow-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.flow-kicker { display: block; color: #96a9b5; font-family: "Cascadia Code", Consolas, monospace; font-size: 7px; letter-spacing: 1.3px; }
-.flow-head b { display: block; margin-top: 3px; color: var(--ink); font-size: 13px; }
-.flow-note { color: #8fa4af; font-size: 9px; }
-.flow-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.task-cell { display: flex; align-items: center; gap: 10px; }
+.task-icon { width: 34px; height: 34px; border-radius: 8px; background: #eff6ff; color: #1d4ed8; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.task-icon.green { background: #ecfdf5; color: #059669; }
+.task-icon.amber { background: #fffbeb; color: #b45309; }
+.task-icon.gray { background: #f1f5f9; color: #64748b; }
+.task-title { font-size: 13.5px; font-weight: 650; color: var(--ink); }
+.task-sub { margin-top: 3px; font-size: 12px; color: var(--muted); }
+.due { font-size: 12.5px; color: var(--ink-2); display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+.due.overdue { color: #dc2626; font-weight: 600; }
+.due span { font-size: 12px; color: #dc2626; }
+.urge { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.feedback-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 16px; padding: 12px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; }
+.feedback-title { font-size: 14px; font-weight: 650; }
+.feedback-sub { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.uploaded { margin-top: 6px; font-size: 12px; color: var(--teal); word-break: break-all; }
+
+.task-flow { margin-bottom: 14px; }
+.flow-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .flow-step {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 64px;
-  padding: 10px 11px;
+  gap: 12px;
+  padding: 14px 16px;
   border-radius: 12px;
-  background: #fff;
-  border: 1px solid #edf3f6;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
-.flow-step + .flow-step::before {
-  content: "";
-  position: absolute;
-  left: -9px;
-  top: 50%;
-  width: 8px;
-  height: 1px;
-  background: #cddfe5;
-}
-.flow-step + .flow-step::after {
-  content: "";
-  position: absolute;
-  left: -6px;
-  top: calc(50% - 2px);
-  width: 4px;
-  height: 4px;
-  border-right: 1px solid #9eb8c2;
-  border-top: 1px solid #9eb8c2;
-  transform: rotate(45deg);
-}
-.flow-no { color: #b4c2cb; font-family: "Cascadia Code", Consolas, monospace; font-size: 7px; position: absolute; right: 8px; top: 7px; }
-.flow-icon { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; flex-shrink: 0; }
-.flow-step.tone-amber .flow-icon { background: #a96c12; }
-.flow-step.tone-blue .flow-icon { background: #3b73a6; }
-.flow-step.tone-green .flow-icon { background: #28795d; }
-.flow-step.tone-navy .flow-icon { background: #304a53; }
+.flow-step:hover { border-color: #cbd5e1; background: #f8fafc; }
+.flow-step.active { border-color: var(--teal); background: var(--teal-soft); }
+.flow-no { color: #cbd5e1; font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; font-weight: 600; position: absolute; right: 14px; top: 12px; }
+.flow-icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.flow-step.tone-amber .flow-icon { background: #fffbeb; color: #b45309; }
+.flow-step.tone-blue .flow-icon { background: #eff6ff; color: #1d4ed8; }
+.flow-step.tone-green .flow-icon { background: #ecfdf5; color: #059669; }
+.flow-step.tone-navy .flow-icon { background: #f1f5f9; color: #334155; }
 .flow-copy { min-width: 0; }
-.flow-copy span { display: block; color: #8298a5; font-size: 8px; }
-.flow-copy b { display: block; margin-top: 1px; color: var(--ink); font-size: 17px; line-height: 1.1; }
-.flow-copy b small { margin-left: 1px; font-size: 8px; color: #94a7b2; font-weight: 400; }
-.flow-copy em { display: block; margin-top: 3px; color: #a0b0b9; font-size: 7.5px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 900px) {
-  .flow-steps { grid-template-columns: 1fr 1fr; }
-  .flow-step + .flow-step::before, .flow-step + .flow-step::after { display: none; }
-}
+.flow-copy span { display: block; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.flow-copy b { display: block; margin-top: 3px; color: var(--ink); font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.flow-copy b small { margin-left: 3px; font-size: 12px; color: var(--muted); font-weight: 400; }
+.flow-copy em { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.task-secondary {
-  display: grid;
-  grid-template-columns: 1.28fr 0.72fr;
+.closure-strip {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  margin-top: 16px;
+  flex-wrap: wrap;
 }
-.mobile-bridge-card { display: flex; gap: 22px; align-items: center; overflow: hidden; }
-.bridge-copy { flex: 1; min-width: 0; }
-.bridge-kicker { display: block; color: #96a9b5; font-family: "Cascadia Code", Consolas, monospace; font-size: 7px; letter-spacing: 1.4px; }
-.bridge-copy h3 { margin: 5px 0 7px; color: var(--ink); font-size: 18px; }
-.bridge-copy p { margin: 0; max-width: 510px; color: #7f95a2; font-size: 10px; line-height: 1.8; }
-.bridge-stats { display: flex; gap: 22px; margin-top: 14px; }
-.bridge-stats div { display: flex; flex-direction: column; gap: 2px; }
-.bridge-stats b { color: var(--ink); font-size: 20px; line-height: 1; }
-.bridge-stats b.danger { color: var(--red); }
-.bridge-stats span { color: #94a7b2; font-size: 8px; }
-.bridge-actions { display: flex; align-items: center; gap: 12px; margin-top: 15px; flex-wrap: wrap; }
-.apk-link { color: var(--teal-dark); font-size: 10px; font-weight: 600; }
-.apk-link:hover { text-decoration: underline; }
-.phone-mock {
-  width: 176px;
-  height: 236px;
-  padding: 8px;
-  border-radius: 24px;
-  background: linear-gradient(160deg, #102d3f, #071a28);
-  box-shadow: 0 16px 30px rgba(11, 32, 47, 0.2);
-  transform: rotate(2deg);
-  flex-shrink: 0;
+.closure-strip-left { flex: 1; min-width: 240px; }
+.closure-strip-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.closure-strip-title b { font-size: 14.5px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.closure-strip-title span { font-size: 12.5px; color: var(--muted); }
+.closure-strip-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.apk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
-.phone-screen {
-  position: relative;
-  height: 100%;
-  border-radius: 18px;
-  background: linear-gradient(180deg, #edf8f6, #f8fbfc 40%);
-  padding: 27px 10px 10px;
-  overflow: hidden;
-}
-.phone-notch {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 50px;
-  height: 5px;
-  border-radius: 5px;
-  background: #17384d;
-  opacity: 0.7;
-}
-.phone-brand { display: flex; align-items: center; justify-content: space-between; color: #17384d; font-size: 8px; font-weight: 700; padding: 0 2px 8px; }
-.phone-brand span { color: #2b9b88; font-size: 7px; font-weight: 500; }
-.phone-task { margin-bottom: 6px; padding: 7px; border-radius: 8px; background: #fff; border: 1px solid #e4f0f0; box-shadow: 0 3px 8px rgba(15, 33, 55, 0.04); }
-.phone-task b { display: block; color: #28495e; font-size: 7px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.phone-task span { display: block; margin-top: 2px; color: #8ba0ad; font-size: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.phone-task em { display: block; margin-top: 3px; color: #168f7d; font-size: 6px; font-style: normal; }
-.phone-empty { padding: 22px 0; text-align: center; color: #9bafb9; font-size: 8px; }
-.closure-overview { min-width: 0; }
-.closure-main { display: flex; align-items: center; gap: 20px; padding: 4px 0 2px; }
-.closure-ring {
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  padding: 9px;
-  flex-shrink: 0;
-  box-shadow: 0 0 0 1px rgba(226, 237, 242, 0.9), 0 10px 22px rgba(15, 33, 55, 0.07);
-}
-.closure-ring > div { width: 100%; height: 100%; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.closure-ring strong { color: var(--ink); font-size: 25px; line-height: 1; }
-.closure-ring strong small { color: #8097a4; font-size: 8px; }
-.closure-ring span { margin-top: 4px; color: #94a7b2; font-size: 8px; }
-.closure-stats { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.closure-stats > div { display: grid; grid-template-columns: 64px 20px 1fr; align-items: center; gap: 6px; }
-.closure-stats span { color: #8298a5; font-size: 8px; }
-.closure-stats b { color: var(--ink-2); font-size: 10px; text-align: right; }
-.closure-stats i { display: block; height: 4px; border-radius: 3px; background: #eef4f6; overflow: hidden; }
-.closure-stats em { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #9ce0d5, #168f7d); }
-.closure-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed #edf3f6; color: #9aadb7; font-size: 8px; line-height: 1.65; }
-@media (max-width: 1100px) {
-  .task-secondary { grid-template-columns: 1fr; }
-}
-@media (max-width: 700px) {
-  .mobile-bridge-card { align-items: flex-start; flex-direction: column; }
-  .phone-mock { display: none; }
+.apk-btn:hover { background: #f8fafc; border-color: #cbd5e1; color: var(--ink); }
+
+@media (max-width: 960px) {
+  .flow-steps { grid-template-columns: 1fr 1fr; }
 }
 
 :deep(.el-table__row) { cursor: pointer; }
 .task-detail { padding: 4px 4px 26px; }
 .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
-.detail-kicker { color: #96a9b5; font-family: "Cascadia Code", Consolas, monospace; font-size: 8px; letter-spacing: 1.4px; }
-.detail-head h2 { margin: 6px 0 0; color: var(--ink); font-size: 18px; line-height: 1.4; }
-.detail-head p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
-.detail-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.detail-stat-grid > div { padding: 10px 11px; border: 1px solid #edf3f6; border-radius: 10px; background: #f9fcfe; }
-.detail-stat-grid span { display: block; color: var(--muted-2); font-size: 9px; }
-.detail-stat-grid b { display: block; margin-top: 5px; color: var(--ink); font-size: 13px; word-break: break-all; }
-.detail-stat-grid b.overdue { color: #b2413a; }
-.detail-stat-grid em { display: block; margin-top: 3px; color: var(--muted-2); font-size: 8px; font-style: normal; }
+.detail-kicker { color: var(--muted); font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; letter-spacing: 0.06em; }
+.detail-head h2 { margin: 6px 0 0; color: var(--ink); font-size: 19px; line-height: 1.4; }
+.detail-head p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+.detail-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.detail-stat-grid > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8fafc; }
+.detail-stat-grid span { display: block; color: var(--muted); font-size: 12px; }
+.detail-stat-grid b { display: block; margin-top: 5px; color: var(--ink); font-size: 13.5px; word-break: break-all; }
+.detail-stat-grid b.overdue { color: #dc2626; }
+.detail-stat-grid em { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; font-style: normal; }
 .detail-section { margin-top: 20px; }
-.detail-section h3 { margin: 0 0 10px; color: var(--ink); font-size: 12px; }
+.detail-section h3 { margin: 0 0 10px; color: var(--ink); font-size: 14.5px; font-weight: 650; }
 .section-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .section-title-row h3 { margin: 0; }
 .task-timeline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.timeline-item { position: relative; display: flex; gap: 8px; padding: 10px; border: 1px dashed #e3ebf1; border-radius: 10px; background: #fbfdfe; }
-.timeline-item.done { border-style: solid; border-color: #cfe9e3; background: #f6fcf9; }
-.timeline-dot { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #eef3f7; color: #8a99ad; font-size: 9px; font-weight: 700; }
-.timeline-item.done .timeline-dot { background: #168779; color: #fff; }
-.timeline-item b { display: block; color: var(--ink-2); font-size: 10px; }
-.timeline-item em { display: block; margin-top: 3px; color: var(--muted-2); font-size: 8px; font-style: normal; line-height: 1.5; }
-.clue-card { border: 1px solid #edf3f6; border-radius: 11px; background: #fbfdfe; padding: 12px; }
+.timeline-item { display: flex; gap: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 10px; background: #f8fafc; }
+.timeline-item.done { border-style: solid; border-color: #99f6e4; background: #f0fdfa; }
+.timeline-dot { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #e2e8f0; color: #64748b; font-size: 11px; font-weight: 700; }
+.timeline-item.done .timeline-dot { background: var(--teal); color: #ffffff; }
+.timeline-item b { display: block; color: var(--ink); font-size: 12.5px; }
+.timeline-item em { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-style: normal; line-height: 1.5; }
+.clue-card { border: 1px solid var(--line); border-radius: 10px; background: #f8fafc; padding: 12px 14px; }
 .clue-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.clue-top b { display: block; color: var(--ink); font-size: 12px; }
-.clue-top span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+.clue-top b { display: block; color: var(--ink); font-size: 13.5px; }
+.clue-top span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 .clue-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.clue-grid > div { padding: 7px 9px; border-radius: 8px; background: #f3f8fb; }
+.clue-grid > div { padding: 8px 10px; border-radius: 8px; background: #ffffff; border: 1px solid var(--line-soft); }
 .clue-grid > div.wide { grid-column: span 2; }
-.clue-grid span { display: block; color: var(--muted-2); font-size: 8px; }
-.clue-grid b { display: block; margin-top: 3px; color: var(--ink-2); font-size: 10px; }
-.feedback-card { padding: 12px; border: 1px solid #e5f0ed; border-radius: 11px; background: #f7fcfa; }
+.clue-grid span { display: block; color: var(--muted); font-size: 12px; }
+.clue-grid b { display: block; margin-top: 3px; color: var(--ink); font-size: 13px; }
+.feedback-card { padding: 14px; border: 1px solid #ccfbf1; border-radius: 10px; background: #f0fdfa; }
 .feedback-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.feedback-top span { color: var(--muted); font-size: 9px; }
-.feedback-row { display: flex; gap: 10px; margin-top: 9px; font-size: 10px; }
-.feedback-row span { flex: 0 0 56px; color: var(--muted-2); }
+.feedback-top span { color: var(--muted); font-size: 12px; }
+.feedback-row { display: flex; gap: 10px; margin-top: 10px; font-size: 13px; }
+.feedback-row span { flex: 0 0 64px; color: var(--muted); }
 .feedback-row p { margin: 0; color: var(--ink-2); line-height: 1.65; }
-.feedback-watermark { margin-top: 9px; padding-top: 8px; border-top: 1px dashed #dbeae5; color: var(--muted); font-size: 9px; }
-.attachment-link { display: inline-block; margin-top: 9px; color: var(--teal-dark); font-size: 10px; font-weight: 600; }
-.detail-empty { padding: 16px; border: 1px dashed #e3ebf1; border-radius: 10px; color: var(--muted-2); font-size: 10px; text-align: center; background: #fbfdfe; }
-.outbox-list { display: flex; flex-direction: column; gap: 7px; }
-.outbox-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border: 1px solid #edf3f6; border-radius: 9px; background: #fbfdfe; }
-.outbox-row b { display: block; color: var(--ink-2); font-size: 10px; }
-.outbox-row em { display: block; margin-top: 3px; color: var(--muted); font-size: 8px; font-style: normal; }
+.feedback-watermark { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #99f6e4; color: var(--muted); font-size: 12px; }
+.attachment-link { display: inline-block; margin-top: 10px; color: var(--teal); font-size: 13px; font-weight: 600; }
+.detail-empty { padding: 18px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; text-align: center; background: #f8fafc; }
+.outbox-list { display: flex; flex-direction: column; gap: 8px; }
+.outbox-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #ffffff; }
+.outbox-row b { display: block; color: var(--ink); font-size: 13px; }
+.outbox-row em { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-style: normal; }
 .outbox-side { display: flex; align-items: center; gap: 8px; }
-.outbox-side small { color: var(--muted-2); font-size: 8px; }
+.outbox-side small { color: var(--muted); font-size: 12px; }
 .detail-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
 @media (max-width: 720px) {
-  .detail-stat-grid, .clue-grid { grid-template-columns: 1fr 1fr; }
-  .task-timeline { grid-template-columns: 1fr 1fr; }
+  .detail-stat-grid, .clue-grid, .task-timeline { grid-template-columns: 1fr 1fr; }
 }
 </style>

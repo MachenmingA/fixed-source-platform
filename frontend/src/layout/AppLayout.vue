@@ -1,12 +1,11 @@
 <template>
   <div class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed, 'map-home': route.path === '/dashboard' }">
-    <div :key="route.fullPath" class="route-progress" aria-hidden="true"></div>
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark">净</div>
-        <div class="brand-copy">
+        <div class="brand-mark" @click="router.push('/workbench')">净</div>
+        <div class="brand-copy" @click="router.push('/workbench')">
           <div class="brand-name">净源智研</div>
-          <div class="brand-sub">FIXED SOURCE INTELLIGENCE</div>
+          <div class="brand-sub">固定污染源智能监管</div>
         </div>
         <button
           class="sidebar-toggle"
@@ -20,68 +19,122 @@
       </div>
 
       <div class="nav-groups">
-        <section v-for="group in visibleGroups" :key="group.label" class="nav-group">
-          <div class="nav-caption">{{ group.label }}</div>
-          <nav class="nav-list">
+        <section v-for="group in visibleGroups" :key="group.key" class="nav-group">
+          <button
+            v-if="group.collapsible && !sidebarCollapsed"
+            type="button"
+            class="nav-caption nav-caption-btn"
+            :aria-expanded="systemGroupOpen"
+            @click="systemGroupOpen = !systemGroupOpen"
+          >
+            <span>{{ group.label }}</span>
+            <span class="nav-caption-meta">
+              <span v-if="!systemGroupOpen && systemBadgeSum > 0" class="nav-group-count">{{ systemBadgeSum }}</span>
+              <el-icon class="chevron" :class="{ open: systemGroupOpen }"><ArrowRight /></el-icon>
+            </span>
+          </button>
+          <div v-else-if="!sidebarCollapsed" class="nav-caption">{{ group.label }}</div>
+
+          <nav v-show="!group.collapsible || sidebarCollapsed || systemGroupOpen" class="nav-list">
             <el-tooltip
               v-for="item in group.items"
               :key="item.path"
-              :content="item.desc"
+              :content="sidebarCollapsed ? `${item.label} · ${item.desc}` : item.desc"
               placement="right"
-              :show-after="350"
+              :show-after="sidebarCollapsed ? 120 : 480"
               popper-class="help-tip-popper"
             >
               <router-link
                 :to="item.path"
                 class="nav-item"
-                :class="{ active: route.path === item.path || (item.path !== '/dashboard' && route.path.startsWith(item.path)) }"
+                :class="{ active: isNavActive(item.path) }"
               >
-                <el-icon><component :is="item.icon" /></el-icon>
-                <span>{{ item.label }}</span>
-                <span v-if="item.badge" class="nav-badge">{{ item.badge }}</span>
+                <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
+                <span class="nav-label">{{ item.label }}</span>
+                <span
+                  v-if="!sidebarCollapsed && badgeFor(item.path) > 0"
+                  class="nav-badge"
+                  :class="{ alert: item.path === '/tasks' || item.path === '/events' }"
+                >
+                  {{ badgeFor(item.path) > 99 ? '99+' : badgeFor(item.path) }}
+                </span>
               </router-link>
             </el-tooltip>
           </nav>
         </section>
       </div>
 
-      <div class="sidebar-note">
-        <div class="note-title"><span class="pulse"></span> DEMO ENV</div>
-        <div class="note-text">模拟数据 · 独立原型<br />不接入真实企业生产数据</div>
-        <div class="note-foot">演示环境</div>
+      <div v-if="!sidebarCollapsed" class="sidebar-foot">
+        <router-link v-if="can('permission:view')" to="/settings" class="foot-link">
+          <el-icon><Tools /></el-icon>
+          <span>系统与存储设置</span>
+        </router-link>
+        <div v-else class="foot-static">固定污染源监管工作台</div>
       </div>
     </aside>
 
     <section class="workspace">
       <header class="topbar">
         <div class="topbar-left">
-          <div class="crumb">{{ currentTitle }}</div>
-          <div class="top-sub">固定污染源企业画像与 AI 辅助研判系统</div>
+          <button v-if="backTarget" type="button" class="back-btn" @click="router.push(backTarget.path)">
+            <el-icon><ArrowLeft /></el-icon>
+            <span>{{ backTarget.label }}</span>
+          </button>
+          <div class="crumb-row">
+            <span class="crumb-root">净源智研</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-current">{{ currentTitle }}</span>
+          </div>
         </div>
+
         <div class="topbar-right">
-          <div class="today">{{ todayText }}</div>
-          <el-tooltip content="术语速查：指标和状态看不明白就点这里" placement="bottom">
-            <el-button class="icon-btn" circle @click="glossaryOpen = true">
+          <button
+            type="button"
+            class="quick-search-trigger"
+            title="全局搜索企业、事件、任务、规则与法规 (Ctrl+K)"
+            @click="openPalette"
+          >
+            <el-icon><Search /></el-icon>
+            <span>搜索企业、事件、任务、法规…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+
+          <el-tooltip content="术语与指标速查" placement="bottom">
+            <button type="button" class="top-icon-btn" aria-label="术语速查" @click="glossaryOpen = true">
               <el-icon><QuestionFilled /></el-icon>
-            </el-button>
+            </button>
           </el-tooltip>
-          <el-tooltip v-if="can('mobile:task')" content="打开移动核查端" placement="bottom">
-            <el-button class="icon-btn" circle @click="openMobile">
+
+          <el-tooltip v-if="can('mobile:task')" content="移动 H5 现场核查端" placement="bottom">
+            <button type="button" class="top-icon-btn" aria-label="移动核查端" @click="openMobile">
               <el-icon><Iphone /></el-icon>
-            </el-button>
+            </button>
           </el-tooltip>
+
           <el-dropdown trigger="click" @command="onCommand">
-            <div class="user-chip">
-              <div class="avatar">{{ auth.user?.name?.slice(0, 1) || 'U' }}</div>
-              <div class="user-meta">
+            <button type="button" class="user-chip" :disabled="switchingRole">
+              <span class="avatar">{{ auth.user?.name?.slice(0, 1) || 'U' }}</span>
+              <span class="user-meta">
                 <b>{{ auth.user?.name || '未登录' }}</b>
-                <span v-if="auth.user?.roleLabel && auth.user.roleLabel !== auth.user.name">{{ auth.user.roleLabel }}</span>
-              </div>
+                <span>{{ auth.user?.roleLabel || auth.user?.role || '' }}</span>
+              </span>
               <el-icon class="arrow"><ArrowDown /></el-icon>
-            </div>
+            </button>
             <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item v-if="can('mobile:task')" command="mobile">
+              <el-dropdown-menu class="user-dropdown">
+                <div class="dropdown-section-label">一键切换演示角色</div>
+                <el-dropdown-item
+                  v-for="role in demoRoles"
+                  :key="role.username"
+                  :command="`role:${role.username}`"
+                  :class="{ 'is-current-role': auth.user?.username === role.username }"
+                >
+                  <div class="role-switch-item">
+                    <span class="role-switch-name">{{ role.label }}</span>
+                    <span class="role-switch-hint">{{ auth.user?.username === role.username ? '当前' : role.short }}</span>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item v-if="can('mobile:task')" command="mobile" divided>
                   <el-icon><Iphone /></el-icon> 进入移动 H5 核查端
                 </el-dropdown-item>
                 <el-dropdown-item command="android">
@@ -98,14 +151,65 @@
 
       <main class="content" :class="{ 'screen-content': route.path === '/dashboard' }">
         <router-view v-slot="{ Component }">
-          <transition name="page-shift" mode="out-in">
-            <component :is="Component" />
-          </transition>
+          <component :is="Component" :key="`${route.fullPath}:${roleEpoch}`" />
         </router-view>
       </main>
     </section>
 
-    <el-drawer v-model="glossaryOpen" title="术语速查" size="420px" class="glossary-drawer">
+    <el-dialog
+      v-model="paletteOpen"
+      :show-close="false"
+      width="620px"
+      class="cmd-dialog"
+      align-center
+      @opened="focusPaletteInput"
+    >
+      <div class="cmd-input-row">
+        <el-icon class="cmd-icon"><Search /></el-icon>
+        <input
+          ref="paletteInputRef"
+          v-model="paletteQuery"
+          type="text"
+          class="cmd-input"
+          placeholder="搜索企业名称、事件编号、任务号、规则、法规条款或页面…"
+          @keydown="onPaletteKeydown"
+        />
+        <span v-if="paletteLoading" class="cmd-loading">检索中…</span>
+        <kbd class="cmd-esc" @click="paletteOpen = false">ESC</kbd>
+      </div>
+      <div class="cmd-body">
+        <template v-if="paletteFlatItems.length">
+          <div v-for="section in paletteSections" :key="section.label" class="cmd-section">
+            <div class="cmd-section-title">{{ section.label }}</div>
+            <button
+              v-for="entry in section.items"
+              :key="entry.uid"
+              type="button"
+              class="cmd-item"
+              :class="{ active: entry.flatIndex === paletteActive }"
+              @mouseenter="paletteActive = entry.flatIndex"
+              @click="selectPaletteItem(entry)"
+            >
+              <div class="cmd-item-main">
+                <b>{{ entry.title }}</b>
+                <span>{{ entry.subtitle }}</span>
+              </div>
+              <span class="cmd-item-tag">{{ entry.tag }}</span>
+            </button>
+          </div>
+        </template>
+        <div v-else class="cmd-empty">
+          {{ paletteQuery.trim() ? '没有找到匹配的页面、企业、事件或法规' : '输入关键词开始全局检索，或直接点击常用页面' }}
+        </div>
+      </div>
+      <div class="cmd-footer">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span>
+        <span><kbd>Enter</kbd> 打开</span>
+        <span><kbd>Ctrl</kbd>+<kbd>K</kbd> 随时唤起</span>
+      </div>
+    </el-dialog>
+
+    <el-drawer v-model="glossaryOpen" title="术语与指标速查" size="420px" class="glossary-drawer">
       <div class="glossary-search">
         <el-input v-model="glossaryKeyword" placeholder="搜索术语或说明" clearable :prefix-icon="Search" />
       </div>
@@ -122,24 +226,237 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowLeft, ArrowRight, Download, Iphone, QuestionFilled, Search, SwitchButton } from '@element-plus/icons-vue'
-import { auth, can, clearAuth } from '../store'
+import { ElMessage } from 'element-plus'
+import { ArrowDown, ArrowLeft, ArrowRight, Download, Iphone, QuestionFilled, Search, SwitchButton, Tools } from '@element-plus/icons-vue'
+import api from '../api'
+import { auth, can, clearAuth, setAuth } from '../store'
 import { glossaryGroups } from '../utils/glossary'
 import { menuGroups } from '../utils/menus'
 
 const route = useRoute()
 const router = useRouter()
 const sidebarCollapsed = ref(false)
+const systemGroupOpen = ref(false)
 const glossaryOpen = ref(false)
 const glossaryKeyword = ref('')
+const switchingRole = ref(false)
+const roleEpoch = ref(0)
+
+const demoRoles = [
+  { username: 'admin', label: '系统管理员', short: '全部权限' },
+  { username: 'reviewer', label: '审核人员', short: '确认派单' },
+  { username: 'analyst', label: '监测分析人员', short: '研判画像' },
+  { username: 'inspector', label: '现场核查人员', short: '核查反馈' },
+  { username: 'datahub', label: '数据共享专员', short: '共享对账' }
+]
+
+// Live navigation badges
+const badges = reactive({
+  pendingEvents: 0,
+  p1Events: 0,
+  overdueTasks: 0,
+  openQuality: 0,
+  failedOutbox: 0,
+  lastSavedAt: ''
+})
+
+async function fetchBadges() {
+  if (!auth.token) return
+  try {
+    const { data } = await api.get('/nav/badges')
+    Object.assign(badges, data || {})
+  } catch {
+    // non-blocking
+  }
+}
+
+function badgeFor(path) {
+  if (path === '/events') return badges.pendingEvents || 0
+  if (path === '/tasks') return badges.overdueTasks || 0
+  if (path === '/data-quality') return badges.openQuality || 0
+  if (path === '/integration') return badges.failedOutbox || 0
+  return 0
+}
+
+const systemBadgeSum = computed(() => (badges.failedOutbox || 0))
 
 const visibleGroups = computed(() =>
   menuGroups
     .map((group) => ({ ...group, items: group.items.filter((item) => item.perm && can(item.perm)) }))
     .filter((group) => group.items.length)
 )
+
+function isNavActive(path) {
+  return route.path === path || (path !== '/dashboard' && route.path.startsWith(`${path}/`))
+}
+
+function syncCollapsibleGroup() {
+  const sysGroup = menuGroups.find((g) => g.collapsible)
+  if (sysGroup && sysGroup.items.some((i) => isNavActive(i.path))) {
+    systemGroupOpen.value = true
+  }
+}
+
+const backTarget = computed(() => {
+  if (route.path.startsWith('/enterprises/')) return { path: '/enterprises', label: '企业画像' }
+  if (route.path.startsWith('/events/')) return { path: '/events', label: '事件工作台' }
+  return null
+})
+
+// Command Palette (Ctrl/Cmd + K)
+const paletteOpen = ref(false)
+const paletteQuery = ref('')
+const paletteLoading = ref(false)
+const paletteActive = ref(0)
+const paletteInputRef = ref(null)
+const remoteResults = reactive({
+  enterprises: [],
+  events: [],
+  tasks: [],
+  rules: [],
+  regulations: []
+})
+let searchTimer = null
+
+const matchedPages = computed(() => {
+  const kw = paletteQuery.value.trim().toLowerCase()
+  const list = []
+  for (const g of visibleGroups.value) {
+    for (const item of g.items) {
+      if (!kw || `${item.label} ${item.desc} ${item.path} ${g.label}`.toLowerCase().includes(kw)) {
+        list.push({
+          uid: `page:${item.path}`,
+          title: item.label,
+          subtitle: item.desc,
+          path: item.path,
+          tag: g.label
+        })
+      }
+    }
+  }
+  return list.slice(0, kw ? 6 : 8)
+})
+
+const paletteSections = computed(() => {
+  const sections = []
+  let idx = 0
+  const pushSection = (label, items, tag) => {
+    if (!items?.length) return
+    sections.push({
+      label,
+      items: items.map((item) => ({
+        ...item,
+        uid: item.uid || `${label}:${item.id || item.path}`,
+        tag: item.tag || tag,
+        flatIndex: idx++
+      }))
+    })
+  }
+  if (paletteQuery.value.trim()) {
+    pushSection('企业档案', remoteResults.enterprises, '企业')
+    pushSection('异常事件', remoteResults.events, '事件')
+    pushSection('核查任务', remoteResults.tasks, '任务')
+    pushSection('法规与排放标准', remoteResults.regulations, '法规')
+    pushSection('研判规则', remoteResults.rules, '规则')
+    pushSection('功能页面', matchedPages.value)
+  } else {
+    pushSection('常用页面', matchedPages.value)
+  }
+  return sections
+})
+
+const paletteFlatItems = computed(() => paletteSections.value.flatMap((s) => s.items))
+
+watch(paletteQuery, (val) => {
+  paletteActive.value = 0
+  if (searchTimer) clearTimeout(searchTimer)
+  const kw = val.trim()
+  if (!kw) {
+    Object.assign(remoteResults, { enterprises: [], events: [], tasks: [], rules: [], regulations: [] })
+    paletteLoading.value = false
+    return
+  }
+  paletteLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const { data } = await api.get('/search', { params: { q: kw } })
+      Object.assign(remoteResults, {
+        enterprises: data.enterprises || [],
+        events: data.events || [],
+        tasks: data.tasks || [],
+        rules: data.rules || [],
+        regulations: data.regulations || []
+      })
+    } catch {
+      Object.assign(remoteResults, { enterprises: [], events: [], tasks: [], rules: [], regulations: [] })
+    } finally {
+      paletteLoading.value = false
+    }
+  }, 180)
+})
+
+function openPalette() {
+  paletteOpen.value = true
+  paletteActive.value = 0
+}
+
+function focusPaletteInput() {
+  nextTick(() => {
+    paletteInputRef.value?.focus()
+    paletteInputRef.value?.select()
+  })
+}
+
+function selectPaletteItem(entry) {
+  if (!entry?.path) return
+  paletteOpen.value = false
+  router.push(entry.path)
+}
+
+function onPaletteKeydown(e) {
+  const total = paletteFlatItems.value.length
+  if (e.key === 'Escape') {
+    paletteOpen.value = false
+  } else if (e.key === 'ArrowDown' && total) {
+    e.preventDefault()
+    paletteActive.value = (paletteActive.value + 1) % total
+  } else if (e.key === 'ArrowUp' && total) {
+    e.preventDefault()
+    paletteActive.value = (paletteActive.value - 1 + total) % total
+  } else if (e.key === 'Enter' && total) {
+    e.preventDefault()
+    selectPaletteItem(paletteFlatItems.value[paletteActive.value])
+  }
+}
+
+function onGlobalKeydown(e) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    if (paletteOpen.value) {
+      paletteOpen.value = false
+    } else {
+      openPalette()
+    }
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKeydown)
+  syncCollapsibleGroup()
+  fetchBadges()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
+  if (searchTimer) clearTimeout(searchTimer)
+})
+
+watch(() => route.fullPath, () => {
+  syncCollapsibleGroup()
+  fetchBadges()
+})
 
 const filteredGlossary = computed(() => {
   const keyword = glossaryKeyword.value.trim().toLowerCase()
@@ -152,10 +469,10 @@ const filteredGlossary = computed(() => {
     .filter((group) => group.terms.length)
 })
 
-
 const titles = {
   '/workbench': '今日工作台',
   '/settings': '系统设置',
+  '/audit': '合规审计日志',
   '/forbidden': '无权限',
   '/dashboard': '监管大屏',
   '/cockpit': '区域态势',
@@ -163,41 +480,69 @@ const titles = {
   '/events': '事件工作台',
   '/tasks': '核查任务',
   '/collect': '采集批次',
-  '/monitoring': '监测数据分析',
+  '/monitoring': '监测数据',
   '/data-quality': '数据质量',
   '/rules': '规则配置',
+  '/regulations': '法规标准库',
+  '/simulator': '异常仿真推演',
   '/backtest': '规则回测',
   '/jev-evaluation': 'JEV 评估',
   '/test-data': '测试数据',
   '/integration': '集成对账',
-  '/data-hub': '国家数据共享平台',
+  '/data-hub': '数据共享',
   '/reports': '核查报告'
 }
 
 const currentTitle = computed(() => {
   if (route.path.startsWith('/enterprises/')) return '企业画像详情'
-  if (route.path.startsWith('/events/')) return '事件详情 · 一案一档'
-  return titles[route.path] || '监管工作台'
-})
-
-const todayText = computed(() => {
-  const now = new Date()
-  const week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()]
-  return `${now.getFullYear()} / ${String(now.getMonth() + 1).padStart(2, '0')} / ${String(now.getDate()).padStart(2, '0')} 周${week}`
+  if (route.path.startsWith('/events/')) return '事件一案一档'
+  return titles[route.path] || '工作台'
 })
 
 function openMobile() {
-  window.open('/m/tasks', '_blank')
+  router.push('/m/tasks')
+}
+
+function downloadApk() {
+  const link = document.createElement('a')
+  link.href = '/downloads/fixed-source-mobile-debug.apk'
+  link.download = 'fixed-source-mobile-debug.apk'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
+
+async function switchRole(username) {
+  if (!username || auth.user?.username === username || switchingRole.value) return
+  switchingRole.value = true
+  try {
+    const { data } = await api.post('/auth/login', { username, password: '123456' })
+    setAuth(data)
+    await fetchBadges()
+    ElMessage.success(`已切换为：${data.roleLabel || data.name}`)
+    const requiredPerm = route.meta?.permission
+    if (requiredPerm && !can(requiredPerm)) {
+      router.replace('/workbench')
+    } else {
+      roleEpoch.value += 1
+    }
+  } catch {
+    ElMessage.error('切换角色失败')
+  } finally {
+    switchingRole.value = false
+  }
 }
 
 function onCommand(command) {
-  if (command === 'logout') {
+  if (typeof command === 'string' && command.startsWith('role:')) {
+    switchRole(command.slice(5))
+  } else if (command === 'logout') {
     clearAuth()
     router.push('/login')
   } else if (command === 'mobile') {
     openMobile()
   } else if (command === 'android') {
-    window.open('/downloads/fixed-source-mobile-debug.apk', '_blank')
+    downloadApk()
   }
 }
 </script>
@@ -206,69 +551,70 @@ function onCommand(command) {
 .app-shell {
   min-height: 100vh;
   display: flex;
+  background: var(--bg);
 }
 
 .sidebar {
-  width: 236px;
-  min-width: 236px;
-  min-height: 100vh;
-  padding: 20px 12px 16px;
-  color: #bcd8d8;
-  background:
-    radial-gradient(380px 260px at 0% 0%, rgba(47, 227, 200, 0.16), transparent 62%),
-    radial-gradient(320px 300px at 100% 100%, rgba(59, 115, 166, 0.18), transparent 64%),
-    linear-gradient(180deg, #072830 0%, #0c3a42 52%, #082c34 100%);
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04), 10px 0 34px rgba(8, 36, 43, 0.08);
-  display: flex;
-  flex-direction: column;
+  width: 232px;
+  min-width: 232px;
+  height: 100vh;
   position: sticky;
   top: 0;
-  height: 100vh;
-  transition: width 0.2s ease, min-width 0.2s ease, padding 0.2s ease;
+  padding: 14px 10px 12px;
+  background: #ffffff;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  transition: width 0.18s ease, min-width 0.18s ease, padding 0.18s ease;
+  z-index: 25;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
-  padding: 0 5px;
-  margin-bottom: 18px;
+  min-height: 40px;
+  padding: 2px 6px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 8px;
+  background: var(--teal);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
 .brand-copy {
   min-width: 0;
   flex: 1;
-}
-
-.brand-mark {
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  border-radius: 11px;
-  background: linear-gradient(140deg, #5df3dc, #16a596 58%, #0b7d72);
-  color: #04251f;
-  font-size: 20px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 6px 18px rgba(47, 227, 200, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  cursor: pointer;
 }
 
 .brand-name {
-  color: #f1fffd;
+  color: var(--ink);
   font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 .brand-sub {
-  margin-top: 3px;
-  font-size: 8px;
-  letter-spacing: 0.7px;
-  color: rgba(150, 193, 194, 0.72);
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sidebar-toggle {
@@ -277,40 +623,83 @@ function onCommand(command) {
   flex: 0 0 28px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #93b4b6;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .sidebar-toggle:hover {
-  border-color: rgba(47, 227, 200, 0.3);
-  background: rgba(47, 227, 200, 0.1);
-  color: #6ff0e1;
+  background: #f1f5f9;
+  color: var(--ink);
 }
 
 .nav-groups {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 10px;
-  overflow: auto;
+  gap: 14px;
+  overflow-y: auto;
   min-height: 0;
+  padding-top: 6px;
 }
-.nav-groups::-webkit-scrollbar { width: 0; }
 
-.nav-group {
-  min-width: 0;
-}
+.nav-groups::-webkit-scrollbar { width: 4px; }
+.nav-groups::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 2px; }
+
+.nav-group { min-width: 0; }
 
 .nav-caption {
-  margin: 7px 10px 6px;
-  color: rgba(148, 186, 188, 0.62);
-  font-size: 10px;
+  padding: 0 10px 6px;
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 1px;
+}
+
+.nav-caption-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 5px 10px;
+  margin-bottom: 2px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.nav-caption-btn:hover {
+  background: #f8fafc;
+  color: var(--ink);
+}
+
+.nav-caption-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav-group-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #b91c1c;
+  background: #fef2f2;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  font-size: 12px;
+  transition: transform 0.16s ease;
+}
+
+.chevron.open {
+  transform: rotate(90deg);
 }
 
 .nav-list {
@@ -319,229 +708,276 @@ function onCommand(command) {
   gap: 2px;
 }
 
-.nav-list::-webkit-scrollbar { width: 0; }
-
 .nav-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 38px;
-  padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  color: #b3d0d1;
-  font-size: 12.5px;
-  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
-  position: relative;
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
-.nav-item .el-icon {
-  color: #86a9ab;
+.nav-icon {
+  color: #64748b;
   font-size: 16px;
+  flex-shrink: 0;
+}
+
+.nav-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .nav-item:hover {
-  background: rgba(255, 255, 255, 0.065);
-  color: #effffe;
+  background: #f1f5f9;
+  color: var(--ink);
 }
 
-.nav-item:hover .el-icon {
-  color: #6ff0e1;
+.nav-item:hover .nav-icon {
+  color: var(--ink);
 }
 
 .nav-item.active {
-  color: #7df4e6;
-  background: linear-gradient(90deg, rgba(47, 227, 200, 0.17), rgba(47, 227, 200, 0.045));
-  border-color: rgba(47, 227, 200, 0.22);
+  background: var(--teal-soft);
+  color: var(--teal-dark);
   font-weight: 600;
-  box-shadow: inset 2px 0 0 #2fe3c8, 0 8px 20px rgba(0, 0, 0, 0.1);
 }
 
-.nav-item.active .el-icon {
-  color: #5df3dc;
+.nav-item.active .nav-icon {
+  color: var(--teal);
 }
 
 .nav-badge {
   margin-left: auto;
-  font-size: 10px;
-  color: #7df4e6;
-  background: rgba(47, 227, 200, 0.16);
-  border-radius: 999px;
-  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--teal-dark);
+  background: #ccfbf1;
+  border-radius: 6px;
+  padding: 0 6px;
+  line-height: 1.65;
 }
 
-.sidebar-note {
+.nav-badge.alert {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.sidebar-foot {
   margin-top: auto;
-  border: 1px solid rgba(164, 214, 211, 0.14);
-  background: rgba(255, 255, 255, 0.045);
-  border-radius: 10px;
-  padding: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
 }
 
-.note-title {
+.foot-link {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 10px;
-  letter-spacing: 1.2px;
-  color: #6ff0e1;
-  font-weight: 600;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
-.pulse {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #2fe3c8;
-  box-shadow: 0 0 0 3px rgba(47, 227, 200, 0.16), 0 0 10px rgba(47, 227, 200, 0.55);
+.foot-link:hover {
+  background: #f1f5f9;
+  color: var(--ink);
 }
 
-.note-text {
-  margin-top: 9px;
-  font-size: 11px;
-  line-height: 1.7;
-  color: #9dbfc1;
-}
-
-.note-foot {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(164, 214, 211, 0.12);
-  color: rgba(148, 186, 188, 0.62);
-  font-size: 10px;
+.foot-static {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .workspace {
   flex: 1;
   min-width: 0;
-  background:
-    radial-gradient(900px 420px at 100% -10%, rgba(22, 135, 121, 0.06), transparent 62%),
-    radial-gradient(700px 380px at 0% 100%, rgba(59, 115, 166, 0.045), transparent 60%);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
 }
 
 .topbar {
-  min-height: 68px;
+  height: 56px;
   padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(16px) saturate(1.15);
-  border-bottom: 1px solid rgba(223, 232, 232, 0.85);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  gap: 16px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
   z-index: 20;
 }
 
-.topbar::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(22, 135, 121, 0.25), rgba(22, 135, 121, 0.04) 45%, transparent);
-}
-
-.crumb {
+.topbar-left {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 14.5px;
-  font-weight: 650;
+  gap: 12px;
+  min-width: 0;
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.back-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
   color: var(--ink);
 }
 
-.crumb::before {
-  content: "";
-  width: 4px;
-  height: 16px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #2fe3c8, #168779);
-  box-shadow: 0 0 8px rgba(22, 135, 121, 0.3);
+.crumb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
 }
 
-.top-sub {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--muted-2);
+.crumb-root {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.crumb-sep {
+  color: #cbd5e1;
+}
+
+.crumb-current {
+  color: var(--ink);
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
 }
 
-.today {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 5px 11px;
+.quick-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px 0 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(247, 250, 250, 0.9);
-}
-
-.icon-btn {
-  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fafc;
   color: var(--muted);
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(24, 50, 59, 0.04);
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
 }
 
-.icon-btn:hover {
-  border-color: #b5d5d1;
-  color: var(--teal-dark);
-  background: #f4f8f7;
+.quick-search-trigger:hover {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.quick-search-trigger kbd {
+  margin-left: 10px;
+  padding: 1px 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  background: #ffffff;
+  color: var(--muted);
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.top-icon-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.top-icon-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: var(--ink);
 }
 
 .user-chip {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 5px 9px 5px 5px;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 5px;
   border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.8);
+  border-radius: 8px;
+  background: #ffffff;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .user-chip:hover {
-  background: #fff;
-  border-color: #c3dbd8;
-  box-shadow: 0 6px 16px rgba(24, 50, 59, 0.07);
+  background: #f8fafc;
+  border-color: #cbd5e1;
 }
 
 .avatar {
-  width: 33px;
-  height: 33px;
-  border-radius: 50%;
-  background: linear-gradient(140deg, #2b4f59, #152f39);
-  color: #fff;
-  display: flex;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #ffffff;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .user-meta {
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
+  align-items: flex-start;
+  line-height: 1.15;
 }
 
 .user-meta b {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .user-meta span {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -551,12 +987,16 @@ function onCommand(command) {
 }
 
 .content {
-  padding: 22px 24px 36px;
-  max-width: 1720px;
+  padding: 20px 24px 36px;
+  max-width: 1600px;
   margin: 0 auto;
   width: 100%;
 }
-.content.screen-content { padding: 0; max-width: none; }
+
+.content.screen-content {
+  padding: 0;
+  max-width: none;
+}
 
 .app-shell.map-home { height: 100vh; overflow: hidden; }
 .app-shell.map-home .sidebar,
@@ -564,138 +1004,203 @@ function onCommand(command) {
 .app-shell.map-home .workspace { height: 100vh; overflow: hidden; }
 .app-shell.map-home .content { height: 100vh; padding: 0; max-width: none; overflow: hidden; }
 
-
 .sidebar-collapsed .sidebar {
-  width: 68px;
-  min-width: 68px;
-  padding: 18px 8px 12px;
+  width: 64px;
+  min-width: 64px;
+  padding: 14px 8px 12px;
 }
 
 .sidebar-collapsed .brand {
-  flex-wrap: wrap;
+  flex-direction: column;
   justify-content: center;
-  gap: 6px;
-  padding: 0;
+  gap: 8px;
+  padding: 0 0 10px;
 }
 
 .sidebar-collapsed .brand-copy,
-.sidebar-collapsed .nav-caption,
-.sidebar-collapsed .nav-item span,
-.sidebar-collapsed .sidebar-note {
+.sidebar-collapsed .nav-label,
+.sidebar-collapsed .nav-badge,
+.sidebar-collapsed .sidebar-foot {
   display: none;
 }
 
-.sidebar-collapsed .sidebar-toggle {
-  width: 36px;
-  height: 30px;
-}
-
-.sidebar-collapsed .nav-groups {
-  gap: 6px;
-}
-
-.sidebar-collapsed .nav-list {
-  gap: 4px;
-}
-
 .sidebar-collapsed .nav-item {
-  width: 48px;
-  min-height: 44px;
+  width: 44px;
+  height: 40px;
   justify-content: center;
   margin: 0 auto;
-  padding: 8px;
+  padding: 0;
 }
 
-.sidebar-collapsed .nav-item .el-icon {
+.sidebar-collapsed .nav-icon {
   font-size: 18px;
 }
 
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.18s ease;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-
-.route-progress {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 2px;
-  z-index: 9999;
-  pointer-events: none;
-  transform-origin: 0 50%;
-  background: linear-gradient(90deg, #168779, #2fe3c8 55%, #60a5fa);
-  box-shadow: 0 0 12px rgba(47, 227, 200, 0.55);
-  animation: route-progress 0.75s var(--ease-out) forwards;
-}
-@keyframes route-progress {
-  0% { transform: scaleX(0); opacity: 1; }
-  65% { transform: scaleX(0.82); opacity: 1; }
-  100% { transform: scaleX(1); opacity: 0; }
-}
-
-.page-shift-enter-active {
-  transition: opacity 0.34s var(--ease-out), transform 0.34s var(--ease-out);
-}
-.page-shift-leave-active {
-  transition: opacity 0.16s ease, transform 0.16s ease;
-}
-.page-shift-enter-from {
-  opacity: 0;
-  transform: translateY(12px) scale(0.995);
-}
-.page-shift-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-.nav-item { transition: background var(--motion-fast) ease, color var(--motion-fast) ease, transform var(--motion-fast) var(--ease-out); }
-.nav-item:hover { transform: translateX(2px); }
-.nav-item.active { box-shadow: inset 2px 0 0 var(--teal); }
-
-@media (max-height: 820px) {
-  .sidebar-note { display: none; }
-  .nav-groups {
-    scrollbar-width: thin;
-    scrollbar-color: #d7e3df transparent;
-  }
-  .nav-groups::-webkit-scrollbar { width: 4px; }
-  .nav-groups::-webkit-scrollbar-thumb { background: #d7e3df; border-radius: 2px; }
-  .nav-groups::-webkit-scrollbar-track { background: transparent; }
-  .nav-item { min-height: 36px; }
-  .nav-caption { margin: 5px 10px 4px; }
-}
-
 @media (max-width: 1100px) {
-  .sidebar { width: 212px; min-width: 212px; }
-  .today { display: none; }
-  .content { padding: 20px 18px 30px; }
+  .sidebar { width: 208px; min-width: 208px; }
+  .quick-search-trigger span { display: none; }
+  .content { padding: 18px 18px 28px; }
   .topbar { padding: 0 18px; }
 }
 
 @media (max-width: 820px) {
   .sidebar { display: none; }
-  .topbar { padding: 0 16px; }
-  .top-sub { display: none; }
-  .content { padding: 18px 14px 28px; }
+  .topbar { padding: 0 14px; }
+  .crumb-root, .crumb-sep { display: none; }
+  .content { padding: 16px 14px 24px; }
   .user-meta { display: none; }
 }
 </style>
 
 <style>
+.dropdown-section-label {
+  padding: 6px 14px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+.role-switch-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 170px;
+  font-size: 13px;
+}
+.role-switch-hint {
+  font-size: 12px;
+  color: #64748b;
+}
+.is-current-role .role-switch-name,
+.is-current-role .role-switch-hint {
+  color: #0f766e !important;
+  font-weight: 600;
+}
+
+.cmd-dialog .el-dialog__header { display: none; }
+.cmd-dialog .el-dialog__body { padding: 0; }
+.cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+.cmd-icon { font-size: 18px; color: #0f766e; }
+.cmd-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14.5px;
+  color: #0f172a;
+}
+.cmd-loading { font-size: 12px; color: #64748b; }
+.cmd-esc {
+  cursor: pointer;
+  padding: 2px 7px;
+  border: 1px solid #e2e8f0;
+  border-radius: 5px;
+  background: #f8fafc;
+  color: #64748b;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+}
+.cmd-body {
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 8px 10px 12px;
+}
+.cmd-section + .cmd-section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+.cmd-section-title {
+  padding: 4px 10px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+.cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.cmd-item.active,
+.cmd-item:hover {
+  background: #f0fdfa;
+}
+.cmd-item-main { min-width: 0; flex: 1; }
+.cmd-item-main b {
+  display: block;
+  font-size: 13.5px;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmd-item-main span {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmd-item-tag {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f766e;
+  background: #f0fdfa;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.cmd-empty {
+  padding: 36px 16px;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+}
+.cmd-footer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 16px;
+  border-top: 1px solid #f1f5f9;
+  background: #f8fafc;
+  font-size: 12px;
+  color: #64748b;
+}
+.cmd-footer kbd {
+  padding: 1px 5px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #ffffff;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+}
 .glossary-drawer .el-drawer__body {
   padding: 14px 18px 28px;
-  background: #f8fafb;
+  background: #f8fafc;
 }
-.glossary-search { position: sticky; top: 0; z-index: 2; padding-bottom: 10px; background: #f8fafb; }
-.glossary-group { margin-top: 14px; background: #fff; border: 1px solid var(--line, #e8eef2); border-radius: 10px; padding: 12px 14px; }
-.glossary-group-title { font-size: 12px; font-weight: 700; color: var(--teal, #168779); letter-spacing: 0.4px; }
-.glossary-item { padding: 9px 0; border-top: 1px dashed #eef3f6; }
+.glossary-search { position: sticky; top: 0; z-index: 2; padding-bottom: 10px; background: #f8fafc; }
+.glossary-group { margin-top: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; }
+.glossary-group-title { font-size: 13px; font-weight: 700; color: #0f766e; }
+.glossary-item { padding: 10px 0; border-top: 1px solid #f1f5f9; }
 .glossary-item:first-of-type { border-top: none; }
-.glossary-item b { display: block; font-size: 12px; color: var(--ink, #1f2d3d); }
-.glossary-item p { margin: 4px 0 0; font-size: 11px; line-height: 1.75; color: #5c7286; }
+.glossary-item b { display: block; font-size: 13px; color: #0f172a; }
+.glossary-item p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.7; color: #475569; }
 </style>

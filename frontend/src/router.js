@@ -28,12 +28,15 @@ const routes = [
       { path: 'monitoring', name: 'monitoring', component: () => import('./views/Monitoring.vue'), meta: { permission: 'monitoring:view' } },
       { path: 'data-quality', name: 'data-quality', component: () => import('./views/DataQuality.vue'), meta: { permission: 'quality:view' } },
       { path: 'rules', name: 'rules', component: () => import('./views/Rules.vue'), meta: { permission: 'rule:view' } },
+      { path: 'regulations', name: 'regulations', component: () => import('./views/Regulations.vue'), meta: { permission: 'rule:view' } },
+      { path: 'simulator', name: 'simulator', component: () => import('./views/Simulator.vue'), meta: { permission: 'testdata:view' } },
       { path: 'backtest', name: 'backtest', component: () => import('./views/Backtest.vue'), meta: { permission: 'backtest:view' } },
       { path: 'jev-evaluation', name: 'jev-evaluation', component: () => import('./views/JevEvaluation.vue'), meta: { permission: 'jev:evaluate' } },
       { path: 'test-data', name: 'test-data', component: () => import('./views/TestData.vue'), meta: { permission: 'testdata:view' } },
       { path: 'integration', name: 'integration', component: () => import('./views/Integration.vue'), meta: { permission: 'integration:view' } },
       { path: 'data-hub', name: 'data-hub', component: () => import('./views/DataHub.vue'), meta: { permission: 'datahub:view' } },
-      { path: 'reports', name: 'reports', component: () => import('./views/Reports.vue'), meta: { permission: 'report:view' } }
+      { path: 'reports', name: 'reports', component: () => import('./views/Reports.vue'), meta: { permission: 'report:view' } },
+      { path: 'audit', name: 'audit', component: () => import('./views/AuditLogs.vue'), meta: { permission: 'permission:view' } }
     ]
   },
   { path: '/reports/:id', name: 'report-view', component: () => import('./views/ReportView.vue'), meta: { permission: 'report:view' } },

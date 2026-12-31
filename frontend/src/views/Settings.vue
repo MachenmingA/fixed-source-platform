@@ -97,16 +97,42 @@
       </el-tab-pane>
 
       <el-tab-pane label="数据存储" name="storage">
-        <div v-reveal v-spotlight class="storage-card">
-          <div class="storage-title">权限与设置落库位置</div>
-          <ul>
-            <li><code>app_role</code>：角色定义（审核人员、分析人员、现场人员、管理员）。</li>
-            <li><code>app_permission</code>：权限点及分组，用于设置页展示。</li>
-            <li><code>role_permission</code>：角色与权限的实际绑定，后端拦截器每次鉴权读取这里。</li>
-            <li><code>app_setting</code>：功能开关与 JEV 阈值。</li>
-          </ul>
-          <div class="storage-meta">
-            当前账号：{{ auth.user?.name }} · {{ auth.user?.roleLabel }} · 当前 {{ mine.length }} 个权限点。
+        <div class="storage-grid">
+          <div class="storage-card">
+            <div class="storage-title">本地原子持久化状态</div>
+            <p class="storage-desc">
+              所有人工确认、任务派发与反馈、法规标准修订、异常仿真注入、角色权限和审计日志均自动防抖并原子写入磁盘快照文件，服务重启后自动恢复。
+            </p>
+            <div class="storage-kv">
+              <div><span>存储引擎</span><b>{{ persistence.enabled ? '原子 JSON 持久化' : '内存模式' }}</b></div>
+              <div><span>持久化文件</span><b class="mono">{{ persistence.storagePath || 'data/state.json' }}</b></div>
+              <div><span>最近同步时间</span><b class="mono">{{ persistence.lastSavedAt || '实时待写入' }}</b></div>
+              <div><span>当前数据规模</span><b class="mono">{{ persistence.auditCount || 0 }} 条审计 · {{ persistence.regulationCount || 0 }} 条法规 · {{ persistence.simulationCount || 0 }} 次仿真</b></div>
+            </div>
+            <div class="storage-actions">
+              <el-button type="primary" plain :loading="exportingSnapshot" @click="downloadSnapshot">
+                <el-icon><Download /></el-icon> 导出完整数据快照 (JSON)
+              </el-button>
+              <el-button @click="router.push('/audit')">
+                <el-icon><Tickets /></el-icon> 查看合规审计日志
+              </el-button>
+              <el-button v-if="canManage" type="danger" plain :loading="resettingDemo" @click="resetDemo">
+                重置演示基准数据
+              </el-button>
+            </div>
+          </div>
+
+          <div class="storage-card">
+            <div class="storage-title">逻辑存储结构与权限表说明</div>
+            <ul>
+              <li><code>app_role</code>：角色定义（审核人员、分析人员、现场人员、数据共享、管理员）。</li>
+              <li><code>app_permission</code>：权限点及分组，用于设置页展示与菜单可见性控制。</li>
+              <li><code>role_permission</code>：角色与权限的实际绑定，后端拦截器每次鉴权实时校验。</li>
+              <li><code>app_setting</code>：功能开关（JEV 辅助判断、自动流转建议）与校准阈值。</li>
+            </ul>
+            <div class="storage-meta">
+              当前账号：{{ auth.user?.name }} · {{ auth.user?.roleLabel }} · 当前 {{ mine.length }} 个权限点。
+            </div>
           </div>
         </div>
       </el-tab-pane>
@@ -116,21 +142,33 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Refresh } from '@element-plus/icons-vue'
+import { Download, Refresh, Tickets } from '@element-plus/icons-vue'
 import api from '../api'
 import { auth, can, setPermissions } from '../store'
 
+const router = useRouter()
 const tab = ref('rbac')
 const loading = ref(true)
 const savingRoles = ref(false)
 const savingFeatures = ref(false)
 const resetting = ref(false)
+const exportingSnapshot = ref(false)
+const resettingDemo = ref(false)
 const roles = ref([])
 const permissions = ref([])
 const selected = reactive({})
 const mine = ref([])
 const features = reactive({ jevAssist: true, jevAutoRoute: true })
+const persistence = reactive({
+  enabled: true,
+  storagePath: 'data/state.json',
+  lastSavedAt: '',
+  auditCount: 0,
+  regulationCount: 0,
+  simulationCount: 0
+})
 
 const canManage = computed(() => can('permission:manage'))
 
@@ -171,6 +209,7 @@ async function load() {
     permissions.value = data.permissions || []
     mine.value = data.mine || []
     Object.assign(features, data.features || {})
+    Object.assign(persistence, data.persistence || {})
     for (const role of roles.value) {
       selected[role.key] = [...(role.permissions || [])]
     }
@@ -243,6 +282,45 @@ async function saveFeatures() {
   }
 }
 
+async function downloadSnapshot() {
+  exportingSnapshot.value = true
+  try {
+    const res = await api.get('/settings/snapshot', { responseType: 'blob' })
+    const blob = new Blob([res.data], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `fixed-source-snapshot-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    ElMessage.success('已导出完整业务数据快照')
+  } finally {
+    exportingSnapshot.value = false
+  }
+}
+
+async function resetDemo() {
+  try {
+    await ElMessageBox.confirm(
+      '将重置所有模拟监测数据、异常事件、核查任务、仿真记录与自定义法规为初始基准状态，此操作不可撤销。是否继续？',
+      '重置演示基准数据',
+      { type: 'warning', confirmButtonText: '确认重置', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  resettingDemo.value = true
+  try {
+    await api.post('/settings/reset-demo')
+    ElMessage.success('已重置为初始演示基准数据并落盘')
+    await load()
+  } finally {
+    resettingDemo.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -282,13 +360,20 @@ onMounted(load)
 .feature-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; border: 1px solid var(--line); border-radius: 11px; padding: 14px 16px; background: #fbfdfe; }
 .feature-card b { font-size: 13px; color: var(--ink); }
 .feature-card p { margin: 5px 0 0; font-size: 10px; line-height: 1.7; color: #7d8da2; }
-.storage-card { border: 1px solid var(--line); border-radius: 11px; padding: 14px 16px; background: #fbfdfe; }
-.storage-title { font-size: 13px; font-weight: 700; color: var(--ink); }
-.storage-card ul { margin: 8px 0 0; padding-left: 17px; font-size: 11px; line-height: 2; color: #5c7286; }
+.storage-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+.storage-card { border: 1px solid var(--line); border-radius: 11px; padding: 16px 18px; background: #fbfdfe; }
+.storage-title { font-size: 14px; font-weight: 700; color: var(--ink); }
+.storage-desc { margin: 6px 0 12px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+.storage-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.storage-kv > div { padding: 9px 11px; border: 1px solid #e7eff1; border-radius: 9px; background: #fff; }
+.storage-kv span { display: block; font-size: 10.5px; color: var(--muted); }
+.storage-kv b { display: block; margin-top: 3px; font-size: 12px; color: var(--ink); word-break: break-all; }
+.storage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.storage-card ul { margin: 8px 0 0; padding-left: 17px; font-size: 11.5px; line-height: 2; color: #5c7286; }
 .storage-card code { padding: 1px 5px; border-radius: 4px; background: #eef5fa; color: #2f5f8a; }
-.storage-meta { margin-top: 8px; font-size: 10px; color: #8a99ad; }
+.storage-meta { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e2ecef; font-size: 11px; color: #6b7f92; }
 
 @media (max-width: 900px) {
-  .feature-grid { grid-template-columns: 1fr; }
+  .feature-grid, .storage-grid, .storage-kv { grid-template-columns: 1fr; }
 }
 </style>
